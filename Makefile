@@ -1,4 +1,4 @@
-.PHONY: build check test release-check eval-live cli-compat
+.PHONY: build check test release-check eval-live cli-compat cli-compat-051
 
 build:
 	python3 scripts/build.py
@@ -32,3 +32,8 @@ MANDALA ?= mandala
 cli-compat: export CLI_COMPAT_MANDALA = $(MANDALA)
 cli-compat:
 	python3 scripts/check_cli_compat.py --mandala "$$CLI_COMPAT_MANDALA"
+
+# Same cases against the current tested Skill baseline; the default target above keeps the prior contract.
+cli-compat-051: export CLI_COMPAT_MANDALA = $(MANDALA)
+cli-compat-051:
+	python3 scripts/check_cli_compat.py --mandala "$$CLI_COMPAT_MANDALA" --expected-version v0.5.1

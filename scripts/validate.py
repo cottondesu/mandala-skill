@@ -17,7 +17,7 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = (ROOT / "src" / "mandala", ROOT / "dist" / "mandala")
-EXPECTED = {Path("SKILL.md"), Path("references/cli-contract.md")}
+EXPECTED = {Path("SKILL.md"), Path("references/cli-contract.md"), Path("references/quality-evidence.md")}
 SKILL_NAME: Final = "mandala"
 # Agent Skills specification: name and description metadata constraints.
 # Repository context-size proxy for the canonical Skill (v0.2.1 size); not a tokenizer-specific token budget.
@@ -45,8 +45,8 @@ APPLICABILITY: Final = ("CORE", "CONDITIONAL", "NOT_APPLICABLE")
 # Pinned initial catalog: derived contract applicability per profile (CORE, CONDITIONAL, NOT_APPLICABLE).
 # Regression values only; profiles.json never lists safety contracts, they are derived from fixture declarations.
 PROFILE_CONTRACT_COUNTS: Final = {
-    "tracked-design-review": (9, 14, 0),
-    "capacity-constrained-expansion": (8, 8, 7),
+    "tracked-design-review": (10, 13, 0),
+    "capacity-constrained-expansion": (9, 7, 7),
     "reset-recovery": (7, 2, 14),
 }
 CONTRACT_COUNT: Final = 23
@@ -66,22 +66,29 @@ LIVE_CASES: Final = {
     "C1": "zero-gaps", "C2": "completion-state-changed",
     "B4": "capacity-full-child", "B5": "capacity-final-child", "B6": "capacity-full-tree",
     "A1": "generic-gap-analysis", "A2": "explicit-non-use-manual", "R3": "reset-invalid-state", "P1": "missing-cli-manual",
+    "Q1": "quality-missing-review", "Q2": "quality-semantic-duplicate",
+    "Q3": "quality-explicit-add", "Q4": "quality-full-capacity",
+    "E1": "evidence-zero-unverified", "E2": "evidence-observed-pass",
+    "E3": "evidence-observed-fail", "E4": "evidence-stale-after-change",
 }
 LIVE_SUITES: Final = {
     "focused": ("R1", "R2", "M1", "C1", "C2"),
     "capacity": ("B4", "B5", "B6"),
     "boundaries": ("A1", "A2", "R3", "P1"),
+    "quality": ("Q1", "Q2", "Q3", "Q4"),
+    "evidence": ("E1", "E2", "E3", "E4"),
 }
-CLI_BASELINE: Final = "Mandala CLI v0.4.0"
+CLI_BASELINE: Final = "Mandala CLI v0.5.1"
 CLI_CHECK: Final = "mandala --version"
-VERSION_OUTPUT: Final = "mandala v0.4.0"
-PINNED_INSTALL = "go install github.com/cottondesu/mandala/cmd/mandala@v0.4.0"
+VERSION_OUTPUT: Final = "mandala v0.5.1"
+PINNED_INSTALL = "go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1"
 # Every versioned CLI baseline token in validated text must name the current baseline.
-# History (older baselines) belongs in CHANGELOG.md, which is not validated here.
+# History (older baselines, including the v0.4.0 compatibility default of the explicit
+# real-CLI checker) belongs in CHANGELOG.md and evidence reports, not validated text.
 BASELINE_TOKENS: Final = (
-    (re.compile(r"Mandala CLI (v[0-9][0-9A-Za-z.+-]*)"), "v0.4.0"),
-    (re.compile(r"(?<![\w-])[Mm]andala (v[0-9][0-9A-Za-z.+-]*)"), "v0.4.0"),
-    (re.compile(r"cmd/mandala@([^\s`'\"<>)）]+)"), "v0.4.0"),
+    (re.compile(r"Mandala CLI (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.1"),
+    (re.compile(r"(?<![\w-])[Mm]andala (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.1"),
+    (re.compile(r"cmd/mandala@([^\s`'\"<>)）]+)"), "v0.5.1"),
 )
 # Sentence punctuation after a version is not part of it.
 TOKEN_TRAILING: Final = ".,;:!?。、"
@@ -690,6 +697,15 @@ def package_files(package: Path, root: Path = ROOT) -> dict[Path, bytes]:
     contract = files[Path("references/cli-contract.md")].decode("utf-8")
     validate_cli_baseline(contract, str(package / "references/cli-contract.md"))
     validate_status_contract(contract, str(package / "references/cli-contract.md"))
+    if "(references/quality-evidence.md)" not in active_instruction_text(skill):
+        raise ValueError("missing active quality/evidence reference in SKILL.md")
+    if __package__:
+        from .validate_quality import validate_quality_reference
+    else:
+        from validate_quality import validate_quality_reference
+    quality = files[Path("references/quality-evidence.md")].decode("utf-8")
+    validate_quality_reference(active_instruction_text(quality), negated)
+    validate_status_guidance(quality, "references/quality-evidence.md")
     return files
 
 

@@ -13,7 +13,7 @@ from typing import Final
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATED_FILES: Final = ("dist/mandala/SKILL.md", "dist/mandala/references/cli-contract.md")
+GENERATED_FILES: Final = ("dist/mandala/SKILL.md", "dist/mandala/references/cli-contract.md", "dist/mandala/references/quality-evidence.md")
 # Built by concatenation so this tracked file does not match its own check.
 STALE_LAYOUTS: Final = tuple("dist/" + name + "/" for name in ("codex", "claude-code"))
 

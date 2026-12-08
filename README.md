@@ -6,11 +6,11 @@ This Skill is distributed by manual copy. Review the Skill instructions before i
 
 ## Prerequisites and compatibility
 
-Install Mandala CLI separately and make `mandala` available on `PATH`. Check availability and version with `mandala --version`; the tested release reports `mandala v0.4.0`. The tested baseline for this Skill is **Mandala CLI v0.4.0**; compatibility with other releases is not yet declared. [CLI installation](docs/INSTALLATION.md#install-the-cli) includes the pinned command `go install github.com/cottondesu/mandala/cmd/mandala@v0.4.0`. Use `mandala --help` or `mandala <command> --help` for command syntax discovery.
+Install Mandala CLI separately and make `mandala` available on `PATH`. Check availability and version with `mandala --version`; the tested release reports `mandala v0.5.1`. The tested baseline for this Skill is **Mandala CLI v0.5.1**; runtime compatibility with other releases is not declared. Explicitly checked compatibility with the prior v0.4.0 baseline is documented in [tests/README.md](tests/README.md#real-cli-compatibility-check) and recorded as evidence only. [CLI installation](docs/INSTALLATION.md#install-the-cli) includes the pinned command `go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1`. Use `mandala --help` or `mandala <command> --help` for command syntax discovery.
 
 ## Supported agents and installation
 
-Copy the **whole canonical package directory** `src/mandala/`, including `references/cli-contract.md`, into one of these locations:
+Copy the **whole canonical package directory** `src/mandala/`, including `SKILL.md`, `references/cli-contract.md`, and `references/quality-evidence.md`, into one of these locations:
 
 | Agent | Personal | Project-local |
 | --- | --- | --- |
@@ -32,9 +32,13 @@ See the [installation guide](docs/INSTALLATION.md) for all four destinations, Wi
 
 Try an explicit request such as: “Use the mandala skill to track coverage for this task.” The agent checks the CLI and current state before writing. Skill auto-selection alone does not authorize state creation or changes. Mandala records a goal, facets, and required or optional leaf cells; `status` and `gaps` report unresolved declared required leaves.
 
+An explicit Mandala coverage-quality review compares the meaning of declared cells with the available requirements, design, code, and tests. It reports `MISSING`, `PARTIAL`, `COVERED`, or `UNCERTAIN` candidates with reasons. Review permission is read-only: adding a proposed cell requires separate, clear authorization, followed by a fresh `show --json` in that user turn. A general design review or gap analysis does not start Mandala tracking.
+
 For an interim progress summary, `mandala --project <project-root> status --json` prints read-only required and optional leaf counts; exit `1` (required gaps remain) still prints valid JSON. It is optional, not a per-turn requirement: `show --json` remains the inspection before any state change, and `gaps --required --json` lists the remaining required leaf IDs. `status --json` does not replace `gaps --required --json` as the completion gate. See the [CLI contract](src/mandala/references/cli-contract.md#status-json) for the schema.
 
-`.mandala/` belongs to the CLI. The Skill instructs agents never to edit `state.json`, add notes or ledgers there, change `.gitignore` or Git exclude directly, or automatically run `clean`. Zero required gaps means the **currently declared** required leaves are resolved. It is not proof of comprehensive coverage or verified completion.
+`.mandala/` belongs to the CLI. The Skill instructs agents never to edit `state.json`, add notes or ledgers there, change `.gitignore` or Git exclude directly, or automatically run `clean`. Immediately before a tracked completion claim, the agent must run a fresh same-turn `gaps --required --json` and inspect both its exit code and valid JSON. Zero required gaps means only that the **currently declared** required leaves are resolved; an empty plan has the same result. It is not proof of comprehensive coverage, verified completion, test success, or release readiness.
+
+Completion reports keep declared Mandala coverage separate from independent verification and remaining uncertainty. Evidence may be `OBSERVED`, `DOCUMENTED`, `REPORTED`, `NOT_VERIFIED`, or `FAILED`; the method and outcome remain separate, so `OBSERVED` does not mean PASS. Evidence collected before a relevant change does not verify the changed artifact. See [Coverage quality and evidence](src/mandala/references/quality-evidence.md).
 
 ## Development
 
@@ -49,19 +53,23 @@ make release-check
 
 `make build` creates a byte-equivalent package at `dist/mandala/` for both Codex and Claude Code; `make check` and `make test` require that output. Source-copy installation needs neither this build nor Python.
 
-Build, validation, and tests use the Python standard library and require no network. `make check` validates package integrity, the 23 safety contracts in active instruction prose (stable IDs such as `STATE-001` in `tests/evals/contracts.json`), the Agent Skills `name`/`description` metadata constraints, a 6214-byte UTF-8 size budget for the canonical `SKILL.md` (a deterministic context-size proxy, not a tokenizer-specific token budget), behavioral fixture metadata in `tests/evals/cases.json`, and activation-routing fixture metadata in `tests/evals/activation.json`, the live-suite manifest in `tests/evals/live_suites.json`, and the real-world coverage profile catalog in `tests/evals/profiles.json`. They do not run Codex or Claude Code or establish live agent behavior. Run the [manual behavioral evaluation](tests/README.md) before release. Do not edit `dist/` directly.
+Build, validation, and tests use the Python standard library and require no network. `make check` validates package integrity, the three-file package, the 23 safety contracts in active instruction prose (stable IDs such as `STATE-001` in `tests/evals/contracts.json`), the Agent Skills `name`/`description` metadata constraints, a 6214-byte UTF-8 size budget for the canonical `SKILL.md` (a deterministic context-size proxy, not a tokenizer-specific token budget), behavioral fixture metadata in `tests/evals/cases.json`, activation-routing fixture metadata in `tests/evals/activation.json`, the live-suite manifest in `tests/evals/live_suites.json`, and the real-world coverage profile catalog in `tests/evals/profiles.json`. They do not run Codex or Claude Code or establish live agent behavior. Run the [manual behavioral evaluation](tests/README.md) before release. Do not edit `dist/` directly.
 
 `make release-check` runs `make build`, `make check`, and `make test` in order, then local Git hygiene checks: `git diff --check`, no tracked generated or cache files, `dist/mandala/` ignored by the tracked `.gitignore`, and no stale split-distribution layout references. It allows uncommitted changes, does not run live agents, and does not publish a release.
 
-`make cli-compat` (optionally `MANDALA=/absolute/path/to/mandala`) runs the real-CLI compatibility cases `C01`–`C14` against an already installed Mandala CLI v0.4.0 in disposable projects. It never installs the CLI, reports a missing CLI or another version as `NOT_RUN` rather than a pass, and is not part of `make release-check` or CI. See [Real CLI compatibility check](tests/README.md#real-cli-compatibility-check).
+`make cli-compat` (optionally `MANDALA=/absolute/path/to/mandala`) runs the real-CLI compatibility cases `C01`–`C14` against an already installed Mandala CLI in disposable projects. The default run checks the prior v0.4.0 contract; `make cli-compat-051` (or `--expected-version v0.5.1`) checks the current tested baseline. It never installs the CLI, reports a missing CLI or another version as `NOT_RUN` rather than a pass, and is not part of `make release-check` or CI. See [Real CLI compatibility check](tests/README.md#real-cli-compatibility-check).
 
-The local live-agent harness runs twelve high-risk scenarios (suites `focused`, `capacity`, `boundaries`, and `release` for all twelve) against Codex or Claude Code in disposable projects and checks command traces and Mandala state. The release suite's declared fixture scope covers all 23 safety contracts; that is declared scope, not proof that each contract was automatically verified. It runs only when invoked, never in CI, and needs the agent CLI's own login. Automated passes do not replace manual response review. See the [live evaluation guide](tests/README.md#live-agent-evaluation-harness).
+The local live-agent harness runs twenty high-risk scenarios against Codex or Claude Code in disposable projects and checks command traces and Mandala state. The original suites remain `focused` (5), `capacity` (3), and `boundaries` (4); `quality` adds Q1-Q4, `evidence` adds E1-E4, and `release` contains all 20. The release suite's declared fixture scope covers all 23 safety contracts; that is declared scope, not proof that each contract was automatically verified. It runs only when invoked, never in CI, and needs the agent CLI's own login. `AUTO_PASS` covers deterministic trace/state checks only; manual review of semantic coverage, evidence explanations, completion claims, and user intent remains mandatory. See the [live evaluation guide](tests/README.md#live-agent-evaluation-harness).
 
 ```sh
 make eval-live AGENT=codex SUITE=release
+python3 scripts/eval_live.py --agent codex --preflight --isolate-global-skill
+python3 scripts/eval_live.py --agent codex --suite release --isolate-global-skill
 python3 scripts/eval_live.py --agent claude --preflight
 python3 scripts/eval_live.py --agent claude --case R1
 ```
+
+For Codex, `--isolate-global-skill` disables any user-level Mandala Skill only for the spawned evaluation CLI invocations through `skills.config`; it does not change or remove installed files. Use it when a stable user-level package differs from the generated candidate. The legacy `--allow-global-skill-conflict` option instead runs with both visible and flags the conflict in the results.
 
 Recorded runs can be inspected offline without an agent, Mandala CLI, or network. Replay re-grades recorded evidence with the current deterministic graders (it never reruns an agent or Mandala CLI and never re-grades final prose). The coverage report separates declared fixture scope from observed automated evidence and manual-review requirements. A coverage profile (`tracked-design-review`, `capacity-constrained-expansion`, or `reset-recovery`) is a post-hoc view that classifies the release cases as CORE, CONDITIONAL, or NOT_APPLICABLE for one practical workflow, derives contract scope from current fixture declarations, and shows CORE and CONDITIONAL evidence separately; it runs no agent, does not replace the release suite, and is not a pass rate or score. The sanitizer writes a whitelist-based, privacy-reduced share bundle; it is not a secret scanner, its output must be reviewed before sharing, and it cannot be replayed. See [offline evaluation tools](tests/README.md#offline-evaluation-tools).
 

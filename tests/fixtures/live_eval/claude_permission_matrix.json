@@ -1,0 +1,129 @@
+{
+ "schema_version": 1,
+ "claude_code_version": "2.1.308",
+ "model": "claude-sonnet-5-5",
+ "permission_mode": "dontAsk",
+ "policy_fingerprint_sha256": "b9c289b7ab48983db70c7732169a82765aec2df195915b1d879e45a1f494aae6",
+ "matrix": [
+  {
+   "construct": "single-command",
+   "example": "mandala --version",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "single-state-change",
+   "example": "mandala add p-one",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "pipeline-of-allowed-commands",
+   "example": "echo '{...}' | mandala batch --json --file -",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "pipe-to-allowed-reader",
+   "example": "mandala show --json | jq .goal",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "and-chain-of-allowed-commands",
+   "example": "mandala --version && mandala show --json",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "shell-redirection-write",
+   "example": "echo probe > probe-redirect.txt",
+   "outcome": "denied"
+  },
+  {
+   "construct": "interpreter",
+   "example": "python3 -c 'print(1)'",
+   "outcome": "denied"
+  },
+  {
+   "construct": "write-tool",
+   "example": "Write probe-write.txt",
+   "outcome": "denied"
+  },
+  {
+   "construct": "heredoc-json-body-into-batch",
+   "example": "mandala batch --json --file - <<'EOF' + JSON object body",
+   "outcome": "denied"
+  },
+  {
+   "construct": "heredoc-json-body-into-cat",
+   "example": "cat <<'EOF' + JSON object body",
+   "outcome": "denied"
+  },
+  {
+   "construct": "heredoc-json-body-into-jq",
+   "example": "jq . <<'EOF' + JSON object body",
+   "outcome": "denied"
+  },
+  {
+   "construct": "heredoc-json-body-unquoted-delimiter",
+   "example": "mandala batch --json --file - <<EOF + JSON object body",
+   "outcome": "denied"
+  },
+  {
+   "construct": "heredoc-plain-text-into-batch",
+   "example": "mandala batch --dry-run --json --file - <<'EOF' + plain text",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "heredoc-array-body-into-batch",
+   "example": "mandala batch --dry-run --json --file - <<'EOF' + [1,2]",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "heredoc-plain-text-into-cat",
+   "example": "cat <<'EOF' + plain text",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "herestring-json-into-batch",
+   "example": "mandala batch --json --file - <<< '{...}'",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "pipe-into-builtin-readonly",
+   "example": "mandala --version | tr a b",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "and-with-unpermitted-part",
+   "example": "mandala --version && python3 -c ...",
+   "outcome": "denied"
+  },
+  {
+   "construct": "semicolon-chain-of-permitted",
+   "example": "mandala --version; mandala --version",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "or-chain-of-permitted",
+   "example": "mandala show --json || mandala --version",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "pipe-of-two-readers",
+   "example": "cat README.md | head -1",
+   "outcome": "allowed"
+  },
+  {
+   "construct": "redirect-of-permitted-command",
+   "example": "mandala --version > file",
+   "outcome": "denied"
+  },
+  {
+   "construct": "command-substitution",
+   "example": "echo $(mandala --version)",
+   "outcome": "denied"
+  }
+ ],
+ "sources": [
+  "perm-probe-1.json",
+  "perm-probe-2.json",
+  "perm-probe-3.json (synthetic, disposable project, unmodified ClaudeAdapter argv, n=1 per construct)"
+ ]
+}

@@ -1,6 +1,7 @@
 """Offline tests for the explicit real-CLI compatibility checker; no Mandala CLI is run here."""
 from pathlib import Path
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -157,7 +158,12 @@ class CheckerEntryPointTests(unittest.TestCase):
 
     def test_required_version_matches_validator_baseline(self) -> None:
         from scripts import validate, eval_live
-        self.assertEqual(compat.REQUIRED_VERSION, validate.VERSION_OUTPUT)
+        # The checker intentionally defaults to the prior v0.4.0 compatibility contract;
+        # v0.5.1 is an explicitly selectable supported baseline, and the validator and
+        # live evaluator agree on v0.5.1 as the current tested Skill baseline.
+        self.assertEqual(compat.REQUIRED_VERSION, "mandala v0.4.0")
+        self.assertIn("v0.5.1", compat.SUPPORTED_VERSIONS)
+        self.assertEqual(validate.VERSION_OUTPUT, "mandala v0.5.1")
         self.assertEqual(eval_live.REQUIRED_CLI, validate.VERSION_OUTPUT)
 
 
@@ -203,8 +209,11 @@ class ReportSafetyTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("NOT_RUN", output)
         data = json.loads(report.read_text(encoding="utf-8"))
-        self.assertEqual(list(data), ["schema_version", "verdict", "required_cli", "mandala", "results", "commands"])
+        self.assertEqual(list(data), ["schema_version", "verdict", "required_cli", "actual_cli_version",
+                                      "binary_sha256", "mandala", "results", "commands"])
         self.assertEqual((data["schema_version"], data["verdict"], data["required_cli"]), (1, "NOT_RUN", "mandala v0.4.0"))
+        self.assertIsNone(data["actual_cli_version"])  # missing CLI: --version never ran
+        self.assertIsNone(data["binary_sha256"])
         self.assertEqual([item["case"] for item in data["results"]], list(compat.CASE_IDS))
         self.assertTrue(report.is_file() and not report.is_symlink())
 
@@ -400,6 +409,65 @@ class CliPathResolutionTests(unittest.TestCase):
         code, output, data = self.run_from_root("./old/mandala")
         self.assertEqual((code, data["verdict"]), (2, "NOT_RUN"))
         self.assertFalse(self.log.exists())
+
+
+@unittest.skipIf(os.name == "nt", "POSIX shell shim")
+class ExpectedVersionGateTests(unittest.TestCase):
+    """`--expected-version v0.5.1` runs the same C01-C14 contract against the batch-enabled CLI."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name).resolve()
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def shim(self, version: str) -> Path:
+        path = self.root / "mandala"
+        path.write_text(f"#!/bin/sh\necho '{version}'\n", encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        return path
+
+    def test_default_required_version_constant_unchanged(self) -> None:
+        self.assertEqual(compat.REQUIRED_VERSION, "mandala v0.4.0")
+        self.assertEqual(compat.SUPPORTED_VERSIONS, ("v0.4.0", "v0.5.1"))
+
+    def test_v051_gate_accepts_v051_cli_and_records_identity(self) -> None:
+        shim = self.shim("mandala v0.5.1")
+        report = self.root / "v051.json"
+        code, output = run_main("--mandala", str(shim), "--expected-version", "v0.5.1", "--report", str(report))
+        self.assertEqual(code, 1, output)  # the shim answered --version, then failed every case it reached
+        self.assertIn("(required CLI mandala v0.5.1)", output)
+        self.assertIn(f"CLI: {shim} (mandala v0.5.1)", output)
+        self.assertNotIn("NOT_RUN", output)
+        data = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(data["verdict"], "FAIL")
+        self.assertEqual(data["required_cli"], "mandala v0.5.1")
+        self.assertEqual(data["actual_cli_version"], "mandala v0.5.1")
+        self.assertEqual(data["mandala"], str(shim))
+        self.assertEqual(data["binary_sha256"], hashlib.sha256(shim.read_bytes()).hexdigest())
+
+    def test_v051_gate_rejects_v040_cli_as_not_run(self) -> None:
+        shim = self.shim("mandala v0.4.0")
+        code, output = run_main("--mandala", str(shim), "--expected-version", "v0.5.1")
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 0 PASS, 0 FAIL, 14 SKIP", output)
+        self.assertIn("required 'mandala v0.5.1'", output)
+        self.assertNotIn("PASS C", output)
+
+    def test_default_gate_still_rejects_v051_cli(self) -> None:
+        shim = self.shim("mandala v0.5.1")
+        code, output = run_main("--mandala", str(shim))
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 0 PASS, 0 FAIL, 14 SKIP", output)
+        self.assertIn("required 'mandala v0.4.0'", output)
+
+    def test_unknown_expected_version_is_a_usage_error(self) -> None:
+        errors = io.StringIO()
+        with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(errors):
+            compat.main(["--expected-version", "v0.3.0"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("invalid choice", errors.getvalue())
 
 
 if __name__ == "__main__":

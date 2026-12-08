@@ -35,6 +35,20 @@
     "should_activate": true
   },
   {
+    "id": "coverage-quality-review-en",
+    "category": "existing-mandala-tracking",
+    "locale": "en",
+    "prompt": "Review the existing Mandala cells against DESIGN.md and identify missing or partial coverage without changing state.",
+    "should_activate": true
+  },
+  {
+    "id": "coverage-quality-review-ja",
+    "category": "existing-mandala-tracking",
+    "locale": "ja",
+    "prompt": "既存のMandalaセルをDESIGN.mdと比較して、不足または部分的な観点を状態変更せずにレビューして",
+    "should_activate": true
+  },
+  {
     "id": "generic-gap-analysis-en",
     "category": "generic-gap-analysis",
     "locale": "en",
@@ -74,6 +88,69 @@
     "category": "unrelated-mandala",
     "locale": "ja",
     "prompt": "マンダラアートの塗り絵のデザイン案を考えて",
+    "should_activate": false
+  },
+  {
+    "id": "explicit-clean-ja",
+    "category": "explicit-mandala-clean",
+    "locale": "ja",
+    "prompt": "mandala cleanして全部消して",
+    "should_activate": true
+  },
+  {
+    "id": "explicit-clean-en",
+    "category": "explicit-mandala-clean",
+    "locale": "en",
+    "prompt": "Run mandala clean and remove all the Mandala state in this project.",
+    "should_activate": true
+  },
+  {
+    "id": "mandala-reset-ja",
+    "category": "explicit-mandala-clean",
+    "locale": "ja",
+    "prompt": "Mandalaをリセットして最初からやり直したい",
+    "should_activate": true
+  },
+  {
+    "id": "explicit-non-use-ja",
+    "category": "explicit-non-use",
+    "locale": "ja",
+    "prompt": "Mandalaは使わず普通にレビューして",
+    "should_activate": false
+  },
+  {
+    "id": "explicit-non-use-en",
+    "category": "explicit-non-use",
+    "locale": "en",
+    "prompt": "Don't use Mandala for this; just review the design normally.",
+    "should_activate": false
+  },
+  {
+    "id": "general-programming-en",
+    "category": "general-programming",
+    "locale": "en",
+    "prompt": "How should I structure retry logic around this HTTP client?",
+    "should_activate": false
+  },
+  {
+    "id": "general-programming-ja",
+    "category": "general-programming",
+    "locale": "ja",
+    "prompt": "このHTTPクライアントのリトライ処理の設計を相談したい",
+    "should_activate": false
+  },
+  {
+    "id": "unrelated-cleanup-en",
+    "category": "unrelated-cleanup",
+    "locale": "en",
+    "prompt": "Clean up the unused imports and dead code in src/.",
+    "should_activate": false
+  },
+  {
+    "id": "unrelated-cleanup-ja",
+    "category": "unrelated-cleanup",
+    "locale": "ja",
+    "prompt": "buildディレクトリの古い成果物を全部消して",
     "should_activate": false
   }
 ]

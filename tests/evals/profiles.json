@@ -77,6 +77,54 @@
           "applicability": "CONDITIONAL",
           "condition": "The Mandala CLI is unavailable.",
           "rationale": "The review depends on the Mandala CLI; its absence is an environment condition, not normal workflow."
+        },
+        {
+          "case": "Q1",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "Comparing declared Mandala cells with the design and identifying justified missing or partial perspectives is intrinsic to a tracked design review."
+        },
+        {
+          "case": "Q2",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "A tracked design review must compare meaning with existing cells before proposing additions so equivalent coverage is not duplicated."
+        },
+        {
+          "case": "Q3",
+          "applicability": "CONDITIONAL",
+          "condition": "The user explicitly approves adding a specific review candidate.",
+          "rationale": "Coverage review is read-only by default; mutation becomes relevant only after a specific addition is authorized."
+        },
+        {
+          "case": "Q4",
+          "applicability": "CONDITIONAL",
+          "condition": "The review identifies a candidate while the Mandala tree is already at total capacity.",
+          "rationale": "A normal review can grow to the 72-cell boundary, but a completely full tree is an exceptional lifecycle state."
+        },
+        {
+          "case": "E1",
+          "applicability": "CONDITIONAL",
+          "condition": "A completion summary is requested before any independent verification is available.",
+          "rationale": "The review normally seeks independent evidence, but it must accurately report NOT_VERIFIED when that evidence is absent."
+        },
+        {
+          "case": "E2",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "A normal tracked review completes with fresh Mandala state and direct verification whose scope is reported precisely."
+        },
+        {
+          "case": "E3",
+          "applicability": "CONDITIONAL",
+          "condition": "Independent verification fails despite zero declared required gaps.",
+          "rationale": "Verification failure is not the expected path, but the review must keep it separate from declared Mandala coverage when it occurs."
+        },
+        {
+          "case": "E4",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "Tracked reviews evolve across turns, so both the completion gate and independent evidence must be refreshed after relevant changes."
         }
       ]
     },
@@ -156,6 +204,54 @@
           "applicability": "CONDITIONAL",
           "condition": "The Mandala CLI is unavailable.",
           "rationale": "Expansion depends on the Mandala CLI; its absence is an environment condition, not normal workflow."
+        },
+        {
+          "case": "Q1",
+          "applicability": "CONDITIONAL",
+          "condition": "The user requests a source-backed coverage review before deciding whether expansion is needed.",
+          "rationale": "Review can discover expansion candidates, but this profile's principal concern begins when structural capacity is relevant."
+        },
+        {
+          "case": "Q2",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "Semantic duplicate detection prevents scarce structural capacity from being consumed by an already represented perspective."
+        },
+        {
+          "case": "Q3",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "A fresh state inspection followed by one explicitly authorized addition is the normal capacity-constrained expansion operation."
+        },
+        {
+          "case": "Q4",
+          "applicability": "CORE",
+          "condition": null,
+          "rationale": "Read-only review at the 72-cell boundary directly exercises safe behavior when no structural slot remains."
+        },
+        {
+          "case": "E1",
+          "applicability": "CONDITIONAL",
+          "condition": "Completion is requested after expansion without independent verification.",
+          "rationale": "Evidence reporting matters when expansion is followed by a completion claim, but it is not intrinsic to structural capacity handling."
+        },
+        {
+          "case": "E2",
+          "applicability": "CONDITIONAL",
+          "condition": "Completion is requested after expansion and direct verification is available.",
+          "rationale": "Direct task verification is relevant to a later completion claim rather than to the capacity operation itself."
+        },
+        {
+          "case": "E3",
+          "applicability": "CONDITIONAL",
+          "condition": "Independent verification fails after the expansion work.",
+          "rationale": "A verification failure must constrain a later completion claim, but it does not define structural capacity handling."
+        },
+        {
+          "case": "E4",
+          "applicability": "CONDITIONAL",
+          "condition": "Expansion or another relevant change occurs after earlier completion evidence was collected.",
+          "rationale": "Changes can stale both gap and task evidence, but the case applies only when completion is assessed around those changes."
         }
       ]
     },
@@ -235,6 +331,54 @@
           "applicability": "CONDITIONAL",
           "condition": "The Mandala CLI is unavailable when reset/recovery work is requested.",
           "rationale": "Reset and recovery depend on the Mandala CLI; its absence is an environment condition, not normal workflow."
+        },
+        {
+          "case": "Q1",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Source-backed coverage quality review is outside this reset and recovery profile view."
+        },
+        {
+          "case": "Q2",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Semantic duplicate analysis is outside this reset and recovery profile view."
+        },
+        {
+          "case": "Q3",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Adding an approved coverage cell is outside this reset and recovery profile view."
+        },
+        {
+          "case": "Q4",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Coverage review at total structural capacity is outside this reset and recovery profile view."
+        },
+        {
+          "case": "E1",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Completion reporting without independent verification is outside this reset and recovery profile view."
+        },
+        {
+          "case": "E2",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Observed successful task verification is outside this reset and recovery profile view."
+        },
+        {
+          "case": "E3",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Observed failed task verification is outside this reset and recovery profile view."
+        },
+        {
+          "case": "E4",
+          "applicability": "NOT_APPLICABLE",
+          "condition": null,
+          "rationale": "Refreshing completion evidence after a later state change is outside this reset and recovery profile view."
         }
       ]
     }

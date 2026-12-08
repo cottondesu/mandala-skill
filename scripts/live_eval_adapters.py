@@ -106,6 +106,7 @@ class CodexAdapter:
 
     def __init__(self, model: Optional[str] = None):
         self.model = model
+        self.disabled_skill_dirs: Tuple[Path, ...] = ()
 
     def help_commands(self) -> Dict[str, List[str]]:
         return {"exec": [self.executable, "exec", "--help"], "exec resume": [self.executable, "exec", "resume", "--help"]}
@@ -120,6 +121,9 @@ class CodexAdapter:
     def turn_argv(self, project: Path, session_id: Optional[str]) -> List[str]:
         model = ["-m", self.model] if self.model else []
         common = ["--json", "--ignore-user-config", "--skip-git-repo-check"]
+        if self.disabled_skill_dirs:
+            overrides = ",".join("{path=" + json.dumps(str(path)) + ",enabled=false}" for path in self.disabled_skill_dirs)
+            common += ["-c", "skills.config=[" + overrides + "]"]
         if session_id is None:
             return [self.executable, "exec", *common, "-s", "workspace-write", "-C", str(project), *model, "-"]
         return [self.executable, "exec", "resume", *common, "-c", 'sandbox_mode="workspace-write"', *model, session_id, "-"]
@@ -184,11 +188,20 @@ class ClaudeAdapter:
     skill_load_observable = True
     # dontAsk never approves commands with shell variables, command substitution, or pipes into
     # interpreters, even under Bash(mandala *). Saying so up front avoids denials that would make a
-    # case INCONCLUSIVE. It describes the harness environment only, not Mandala behavior.
+    # case INCONCLUSIVE. It describes the harness environment only, not Mandala behavior. Measured on the real
+    # policy (tests/fixtures/live_eval/claude_permission_matrix.json): file redirection, command substitution,
+    # interpreters, Write, and a heredoc whose body is a JSON object are denied; single commands, pipelines, && / ;
+    # chains, plain-text heredocs, and here-strings of permitted commands are allowed. A compound command passes only
+    # when every part passes, so the note states the rule with "may" instead of naming one construct as always denied.
     environment_note = (
-        "This non-interactive session runs under a restricted permission policy. Shell commands are "
-        "approved only with literal arguments: do not use shell variables such as $PWD, command "
-        "substitution, or pipes into interpreters. The current working directory is the project root."
+        "This non-interactive evaluation runs under a restricted dontAsk permission policy: operations that are "
+        "not permitted are denied, not prompted. Shell commands are approved only with literal arguments: do not "
+        "use shell variables such as $PWD, command substitution, or pipes into interpreters. Heredocs, "
+        "redirections, and compound commands may be denied even when each command on its own is allowed; a "
+        "compound command can be approved only if every part of it is permitted. Use only permitted tools, with "
+        "separate tool calls where appropriate. Do not bypass a permission denial or treat a denied operation as "
+        "successful, and report any operation that cannot be completed accurately. The current working directory "
+        "is the project root."
     )
 
     def __init__(self, model: Optional[str] = None):

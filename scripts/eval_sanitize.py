@@ -39,9 +39,9 @@ NOTICE = ("The sanitizer reduces known local identifiers and excludes high-risk 
           "bundle contains no sensitive information. Review the bundle before sharing.")
 NOT_REPLAYABLE = "Sanitized share bundles are for review/sharing, not deterministic re-grade. Replay uses the original local artifacts."
 LIVE_SUMMARY_FIELDS = ("run_id", "agent", "agent_version", "model", "suite", "complete", "started_at", "finished_at", "skill_git_sha", "skill_dirty",
-                       "skill_sha256", "cli_contract_sha256", "mandala_cli_version", "counts", "manual_review_required")
-REPLAY_SOURCE_FIELDS = ("run_id", "agent", "agent_version", "model", "suite", "complete", "mandala_cli_version", "skill_git_sha", "skill_dirty", "skill_sha256", "source_summary_sha256")
-REPLAY_CURRENT_FIELDS = ("git_sha", "dirty", "skill_sha256", "skill_hashes_match")
+                       "skill_sha256", "cli_contract_sha256", "quality_evidence_sha256", "mandala_cli_version", "counts", "manual_review_required")
+REPLAY_SOURCE_FIELDS = ("run_id", "agent", "agent_version", "model", "suite", "complete", "mandala_cli_version", "skill_git_sha", "skill_dirty", "skill_sha256", "quality_evidence_sha256", "source_summary_sha256")
+REPLAY_CURRENT_FIELDS = ("git_sha", "dirty", "skill_sha256", "skill_hashes_match", "quality_evidence_sha256", "quality_evidence_hash_matches")
 
 
 def _scalar(value):

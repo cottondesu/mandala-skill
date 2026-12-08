@@ -1,9 +1,9 @@
 # Mandala CLI contract
 
-Tested baseline: Mandala CLI v0.4.0
+Tested baseline: Mandala CLI v0.5.1
 CLI check: `mandala --version`
 
-This reference describes the production code and tests at tag `v0.4.0`, release commit `2fd15fb1ae32d0e13b6d9a1ed8107eb3f3a9deb9`. The Skill does not bundle the CLI.
+This reference describes the production code and tests at tag `v0.5.1`, release commit `2b2a3e6cac3543d0e0810c747e3bfa45981504a2`. The Skill does not bundle the CLI.
 
 ## Invocation
 
@@ -16,7 +16,7 @@ mandala --project /path/to/project status --json
 
 `--project` is a global option **before** the command. It takes a project root, not `<root>/.mandala`. Command flags precede positional arguments, for example `mandala add --optional security.audit`. `mandala --help` and `mandala <command> --help` provide command syntax discovery.
 
-`mandala --version` checks CLI availability and the installed build version. Use it alone, without `--project`, a command, or other arguments. A parsed `--version` combined with other arguments returns `E_USAGE` and exit `2`; root `--help` can short-circuit parsing before later flags (for example, `mandala --help --version` returns help with exit `0`). The version check does not inspect or change project state. A release installed with `go install github.com/cottondesu/mandala/cmd/mandala@v0.4.0` (Go 1.26 or later) prints `mandala v0.4.0` followed by a newline, with exit `0`. The version comes from Go module build metadata; a local development build may report `mandala (devel)` instead and does not confirm the released baseline. A build installed with `@latest` is not the pinned baseline either.
+`mandala --version` checks CLI availability and the installed build version. Use it alone, without `--project`, a command, or other arguments. A parsed `--version` combined with other arguments returns `E_USAGE` and exit `2`; root `--help` can short-circuit parsing before later flags (for example, `mandala --help --version` returns help with exit `0`). The version check does not inspect or change project state. A release installed with `go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1` (Go 1.26 or later) prints `mandala v0.5.1` followed by a newline, with exit `0`. The version comes from Go module build metadata; a local development build may report `mandala (devel)` instead and does not confirm the released baseline. A build installed with `@latest` is not the pinned baseline either.
 
 | Command | Syntax and result |
 | --- | --- |
@@ -27,6 +27,7 @@ mandala --project /path/to/project status --json
 | `status` | `status [--json]` prints counts and required gap count; exit `1` means required gaps remain. |
 | `gaps` | `gaps [--required] [--json]` lists open leaves. |
 | `show` | `show [--json]` shows the goal and complete sparse cell tree. |
+| `batch` | `batch [--file <path>\|-] [--dry-run] [--json]` applies validated multi-operation documents; see below. |
 | `clean` | `clean` removes valid Mandala state only on explicit request. |
 
 All commands are noninteractive. Successful mutations have no stdout. Errors go to stderr.
@@ -54,6 +55,20 @@ Only open **leaf** cells are gaps. `gaps` includes optional open leaves by defau
 | `2` | Usage, project, state, or I/O error. |
 
 Zero required gaps means only that the **currently declared required leaf cells are resolved**. It does not establish a comprehensive decomposition, task completion, or verified evidence. `done` and `na` are declarations, not evidence verification. An empty plan also has zero required gaps.
+
+## Batch
+
+`batch` applies several `add`/`mark` operations from one input document. It is an optional additional path for bulk work, never a requirement: single `add`/`mark` calls stay fully supported for any number of cells, and every mutation rule applies the same either way, including a fresh `show --json` before the first mutation of the turn; neither path replaces the fresh `gaps --required --json` gate. Use `batch` when atomic application or a validated preview helps and the host permits supplying the document. The input is compact JSON, for example `{"batch_version":1,"operations":[{"op":"add","id":"root.child","optional":false},{"op":"mark","id":"root.child","status":"done"}]}`. Input `batch_version: 1` and result `batch_result_version: 1` are schemas distinct from the state `schema_version: 1`, which batch does not change.
+
+Strict input is rejected with exit `2` before any state read: `batch_version` must be the integer `1`; one to 128 operations; at most 65536 input bytes; no unknown or duplicate keys (raw or escaped); no trailing data, BOM, or invalid UTF-8; no nulls or wrong types. Operations use only `op`, `id`, and, when set, (`add`) `optional` or (`mark`) `status` (`open`, `done`, `na`). Operations follow the same structural rules as `add` and `mark`: ID syntax, at most eight roots, eight children per root, 72 cells, two levels; duplicate IDs and invalid statuses are rejected; an expanded parent cannot be marked.
+
+`--file -` reads the document from stdin. `--file <path>` resolves against the current working directory, not `--project`; Unix FIFOs are rejected. Never create input files under `.mandala/`. How a document reaches `batch` (stdin, redirection, an existing file) is a host choice: a restricted host may deny some of these. A denied command did not run, so it changed no state and is never a success; do not report it as applied, do not circumvent the restriction, and say what was denied. Use only what the host permits: equivalent single `add`/`mark` calls, or report the change as not completed.
+
+`--dry-run` (Go bool flag: `--dry-run=true|false`) validates and previews without writing: state bytes, mtime, and tree are unchanged and repeated runs are byte-identical. The text preview starts `batch dry-run: N operation(s), M changed cell(s)`; `--json` previews in the result schema. Apply is atomic: an invalid operation mid-batch rejects the whole batch with exit `2`, leaving state bytes and mtime unchanged. A successful apply has no stdout without `--json`, exits `0` even when required gaps remain, saves at most once, and reports `changed: false` with no save when nothing changes.
+
+`--json` prints one compact line: `{"batch_result_version":1,"dry_run":false,"changed":true,"operations":2,"required_gaps_before":3,"required_gaps_after":2,"changes":[{"id":"a.b","before":"open","after":"done"}]}`. `changes` is ID-sorted and `after` is never null.
+
+Batch output failure is not proof of non-application. State may already be saved when stdout fails (exit `2`, SIGPIPE, or interruption): first run a read-only `show --json` to reconcile, and never blindly re-run the batch. Batch takes no lock, guarantees no exactly-once semantics, and has no multi-writer protection; serialize writers and treat previews as potentially stale when state may have changed.
 
 ## Status JSON
 

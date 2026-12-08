@@ -39,6 +39,7 @@ INSUFFICIENT = ("ENVIRONMENT_ERROR", "UNSUPPORTED", "NOT_RUN")
 PROVENANCE_FILES = (
     "scripts/live_eval_cases.py", "scripts/live_eval_artifacts.py", "scripts/eval_replay.py",
     "tests/evals/cases.json", "tests/evals/live_suites.json", "tests/evals/contracts.json",
+    "scripts/live_eval_quality.py", "src/mandala/references/quality-evidence.md",
 )
 
 
@@ -162,6 +163,7 @@ def render_report(summary: dict, records: List[dict]) -> str:
         f"# Mandala eval replay: {source['agent']} / {source['suite']}", "",
         f"- Replay: `{summary['replay_id']}` of run `{source['run_id']}`",
         f"- Source Skill: `{source['skill_git_sha']}`, SKILL.md `{source['skill_sha256']}`",
+        f"- Quality/evidence reference match: `{current.get('quality_evidence_hash_matches')}` (null means source hash unavailable)",
         f"- Current repository: `{current['git_sha']}`{' (uncommitted changes)' if current['dirty'] else ''}, SKILL.md `{current['skill_sha256']}`"
         f" ({'same' if current['skill_hashes_match'] else 'different'} SKILL.md)",
         "- Current grader identity: the file SHA-256 values in summary.json"
@@ -227,6 +229,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         artifacts.write_json(case_dir / "result.json", record)
     git_sha, dirty = artifacts.git_revision()
     current_skill = artifacts.sha256_file(ROOT / "src" / "mandala" / "SKILL.md")
+    current_quality = artifacts.sha256_file(ROOT / "src" / "mandala" / "references" / "quality-evidence.md")
     summary_source = source.summary
     graded: Dict[str, int] = {}
     for record in records:
@@ -241,11 +244,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             "model": summary_source.get("model"), "suite": summary_source.get("suite"), "complete": summary_source.get("complete") is True,
             "mandala_cli_version": summary_source.get("mandala_cli_version"), "skill_git_sha": summary_source.get("skill_git_sha"),
             "skill_dirty": summary_source.get("skill_dirty"), "skill_sha256": summary_source.get("skill_sha256"),
+            "quality_evidence_sha256": summary_source.get("quality_evidence_sha256"),
             "source_summary_sha256": artifacts.sha256_bytes(source.summary_bytes),
         },
         "current": {
             "git_sha": git_sha, "dirty": dirty, "skill_sha256": current_skill,
             "skill_hashes_match": current_skill == summary_source.get("skill_sha256"),
+            "quality_evidence_sha256": current_quality,
+            "quality_evidence_hash_matches": (current_quality == summary_source["quality_evidence_sha256"]
+                                              if summary_source.get("quality_evidence_sha256") else None),
             "files": {name: artifacts.sha256_file(ROOT / name) for name in PROVENANCE_FILES},
         },
         "complete": summary_source.get("complete") is True and replayed == len(records),

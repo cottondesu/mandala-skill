@@ -136,7 +136,7 @@ class ReleaseCheckTests(unittest.TestCase):
             # A machine-local exclude must not stand in for the repository rule.
             (root / ".git" / "info").mkdir(parents=True, exist_ok=True)
             (root / ".git" / "info" / "exclude").write_text("/dist/\n", encoding="utf-8")
-            self.assertEqual(len(release_check.validate_generated_ignored(root, paths)), 2)
+            self.assertEqual(len(release_check.validate_generated_ignored(root, paths)), 3)
             (root / ".gitignore").write_text("/dist/\n!/dist/mandala/SKILL.md\n", encoding="utf-8")
             (root / ".git" / "info" / "exclude").write_text("", encoding="utf-8")
             self.assertEqual(release_check.validate_generated_ignored(root, paths), [])

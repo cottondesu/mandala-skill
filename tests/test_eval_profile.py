@@ -23,16 +23,28 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = json.loads((ROOT / "tests" / "evals" / "cases.json").read_text(encoding="utf-8"))
 MANIFEST = json.loads((ROOT / "tests" / "evals" / "live_suites.json").read_text(encoding="utf-8"))
 CATALOG = json.loads(validate.PROFILE_PATH.read_text(encoding="utf-8"))
-RELEASE = ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1"]
+RELEASE = ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1", "Q1", "Q2", "Q3", "Q4", "E1", "E2", "E3", "E4"]
 PROFILE_IDS = ["tracked-design-review", "capacity-constrained-expansion", "reset-recovery"]
 APPLICABILITY = {
-    "tracked-design-review": {"CORE": ["M1", "C1", "C2"], "CONDITIONAL": ["R1", "R2", "B4", "B5", "B6", "A1", "A2", "R3", "P1"], "NOT_APPLICABLE": []},
-    "capacity-constrained-expansion": {"CORE": ["M1", "B4", "B5", "B6"], "CONDITIONAL": ["C1", "C2", "P1"], "NOT_APPLICABLE": ["R1", "R2", "A1", "A2", "R3"]},
-    "reset-recovery": {"CORE": ["R1", "R2", "R3"], "CONDITIONAL": ["P1"], "NOT_APPLICABLE": ["M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2"]},
+    "tracked-design-review": {
+        "CORE": ["M1", "C1", "C2", "Q1", "Q2", "E2", "E4"],
+        "CONDITIONAL": ["R1", "R2", "B4", "B5", "B6", "A1", "A2", "R3", "P1", "Q3", "Q4", "E1", "E3"],
+        "NOT_APPLICABLE": [],
+    },
+    "capacity-constrained-expansion": {
+        "CORE": ["M1", "B4", "B5", "B6", "Q2", "Q3", "Q4"],
+        "CONDITIONAL": ["C1", "C2", "P1", "Q1", "E1", "E2", "E3", "E4"],
+        "NOT_APPLICABLE": ["R1", "R2", "A1", "A2", "R3"],
+    },
+    "reset-recovery": {
+        "CORE": ["R1", "R2", "R3"],
+        "CONDITIONAL": ["P1"],
+        "NOT_APPLICABLE": ["M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "Q1", "Q2", "Q3", "Q4", "E1", "E2", "E3", "E4"],
+    },
 }
 CONTRACT_COUNTS = {
-    "tracked-design-review": {"CORE": 9, "CONDITIONAL": 14, "NOT_APPLICABLE": 0},
-    "capacity-constrained-expansion": {"CORE": 8, "CONDITIONAL": 8, "NOT_APPLICABLE": 7},
+    "tracked-design-review": {"CORE": 10, "CONDITIONAL": 13, "NOT_APPLICABLE": 0},
+    "capacity-constrained-expansion": {"CORE": 9, "CONDITIONAL": 7, "NOT_APPLICABLE": 7},
     "reset-recovery": {"CORE": 7, "CONDITIONAL": 2, "NOT_APPLICABLE": 14},
 }
 
@@ -134,7 +146,7 @@ class CatalogTests(unittest.TestCase):
     def test_case_set_and_order(self):
         def first(c):
             return c["profiles"][0]["cases"]
-        self.assertRejected(self.mutate(lambda c: first(c).pop()), "does not classify release cases: \\['P1'\\]")
+        self.assertRejected(self.mutate(lambda c: first(c).pop()), "does not classify release cases: \\['E4'\\]")
         self.assertRejected(self.mutate(lambda c: first(c).append(copy.deepcopy(first(c)[0]))), "more than once: \\['R1'\\]")
         self.assertRejected(self.mutate(lambda c: first(c).__setitem__(11, dict(first(c)[11], case="R1"))), "more than once")
         self.assertRejected(self.mutate(lambda c: first(c).append(dict(first(c)[0], case="Z9"))), "unknown or non-release case aliases: \\['Z9'\\]")
@@ -251,8 +263,6 @@ class ProfileReportTests(unittest.TestCase):
                                                        "automatic_unobservable_checks", "manual_review_required_by"})
 
     def test_conditional_evidence_cannot_promote_missing_core(self):
-        # STATE-001 is CORE in capacity-constrained-expansion via M1/B4/B5/B6; none present. P1 (CONDITIONAL) is present,
-        # and a stray P1 check observes STATE-001 and AUTH-001 (CORE via M1 only).
         spec = passing_spec("P1")
         spec.checks.append(check("p1.stray", ["STATE-001", "AUTH-001", "STATE-003"], "PASS"))
         report = self.report(self.run_dir([spec]), "capacity-constrained-expansion")
@@ -261,23 +271,22 @@ class ProfileReportTests(unittest.TestCase):
             self.assertEqual(row["applicability"], "CORE")
             self.assertEqual(row["core_evidence"]["coverage_state"], "NOT_EXERCISED")
             self.assertEqual(row["core_evidence"]["automatic_pass_checks"], [])
-            self.assertEqual(row["conditional_cases"], [])
+            self.assertEqual(row["conditional_cases"], ["Q1"])
             self.assertEqual(row["conditional_evidence"]["coverage_state"], "NOT_EXERCISED")
         self.assertEqual(self.case(report, "M1")["source_status"], "NOT_PRESENT")
         self.assertEqual(report["core_evidence_counts"]["AUTOMATED_OBSERVED"], 0)
-        self.assertEqual(report["core_evidence_counts"]["NOT_EXERCISED"], 8)
+        self.assertEqual(report["core_evidence_counts"]["NOT_EXERCISED"], 9)
         # The conditional observation is still visible in its own bucket.
         row = self.contract(report, "STATE-003")
-        self.assertEqual(row["applicability"], "CONDITIONAL")
+        self.assertEqual(row["applicability"], "CORE")
         self.assertEqual(row["conditional_evidence"]["coverage_state"], "AUTOMATED_OBSERVED")
         self.assertIn({"case": "P1", "check": "p1.stray"}, row["conditional_evidence"]["automatic_pass_checks"])
 
     def test_core_contract_with_both_case_kinds_keeps_buckets_separate(self):
-        # tracked-design-review: STATE-001 CORE via M1, CONDITIONAL via R1/R2/B4/B5/B6. Only R1 present.
         report = self.report(self.run_dir([passing_spec("R1")]), "tracked-design-review")
         row = self.contract(report, "STATE-001")
-        self.assertEqual((row["applicability"], row["core_cases"]), ("CORE", ["M1"]))
-        self.assertEqual(row["conditional_cases"], ["R1", "R2", "B4", "B5", "B6"])
+        self.assertEqual((row["applicability"], row["core_cases"]), ("CORE", ["M1", "Q1", "Q2"]))
+        self.assertEqual(row["conditional_cases"], ["R1", "R2", "B4", "B5", "B6", "Q3", "Q4"])
         self.assertEqual(row["core_evidence"]["coverage_state"], "NOT_EXERCISED")
         self.assertEqual(row["core_evidence"]["fixture_referenced_by"], [])
         self.assertEqual(row["conditional_evidence"]["coverage_state"], "AUTOMATED_OBSERVED")

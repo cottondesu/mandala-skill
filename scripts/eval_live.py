@@ -11,6 +11,7 @@ Exit codes: 0 all requested cases AUTO_PASS; 1 at least one AUTO_FAIL;
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from contextlib import ExitStack
 from pathlib import Path
 import argparse
 import hashlib
@@ -28,21 +29,25 @@ if __package__:
     from . import eval_coverage
     from . import live_eval_artifacts as artifacts
     from . import live_eval_cases as cases_mod
+    from . import live_eval_diagnostics as diagnostics
     from . import validate
     from .live_eval_adapters import ADAPTERS, run_process, sanitized_env
+    from . import live_eval_shell as shell
 else:
     import eval_coverage
     import live_eval_artifacts as artifacts
     import live_eval_cases as cases_mod
+    import live_eval_diagnostics as diagnostics
     import validate
     from live_eval_adapters import ADAPTERS, run_process, sanitized_env
+    import live_eval_shell as shell
 
 ROOT = validate.ROOT
 SCHEMA_VERSION = 1
 CANONICAL = ROOT / "src" / "mandala"
 GENERATED = ROOT / "dist" / "mandala"
 OUTPUT_ROOT = ROOT / ".eval-live"
-REQUIRED_CLI = "mandala v0.4.0"
+REQUIRED_CLI = "mandala v0.5.1"
 DEFAULT_TIMEOUT = 300.0
 PLACEHOLDER = "<project-root>"
 
@@ -85,14 +90,27 @@ def preflight(adapter, env: Dict[str, str], multi_turn: bool, allow_global_skill
     mandala = shutil.which("mandala", path=env.get("PATH"))
     add("mandala-on-path", mandala is not None, "mandala found on PATH" if mandala else "mandala not found on PATH (install is not automatic)")
     version = None
-    if mandala:
-        code, stdout, _ = run_quiet(["mandala", "--version"], env)
+    binary = Path(mandala).resolve() if mandala else None
+    binary_sha = None
+    if binary is not None:
+        try:
+            binary_sha = sha256(binary)
+        except OSError:
+            binary_sha = None
+        add("mandala-identity", binary_sha is not None,
+            f"{binary}: SHA-256 {binary_sha}" if binary_sha is not None else f"cannot record SHA-256 for {binary}")
+        code, stdout, stderr = run_quiet([str(binary), "--version"], env)
         version = stdout.strip() if code == 0 else None
-        add("mandala-version", version == REQUIRED_CLI, f"mandala --version: {version!r} (required {REQUIRED_CLI!r})")
+        exact = code == 0 and stdout == REQUIRED_CLI + "\n" and stderr == ""
+        add("mandala-version", exact, f"{binary} --version: stdout {stdout!r}, stderr {stderr!r}, exit {code!r} (required exactly {REQUIRED_CLI!r} with trailing newline and empty stderr)")
     executable = shutil.which(adapter.executable, path=env.get("PATH"))
     add("agent-executable", executable is not None, f"{adapter.executable} found" if executable else f"{adapter.executable} not found on PATH")
     agent_version = None
-    if executable:
+    environment_conflict = adapter.name == "claude" and "CLAUDE_ENV_FILE" in env
+    if adapter.name == "claude":
+        add("claude-environment-file", not environment_conflict,
+            "CLAUDE_ENV_FILE is already set; no Claude process will start" if environment_conflict else "no inherited Claude environment file")
+    if executable and not environment_conflict:
         code, stdout, _ = run_quiet([adapter.executable, "--version"], env)
         agent_version = (stdout.strip() or None) if code == 0 else None
         add("agent-version", agent_version is not None, f"{adapter.executable} --version: {agent_version!r}")
@@ -110,17 +128,46 @@ def preflight(adapter, env: Dict[str, str], multi_turn: bool, allow_global_skill
             detail = f"user-level skill {directory} {'matches' if identical else 'differs from'} the generated package"
             if not identical and allow_global_skill:
                 detail += "; continuing because --allow-global-skill-conflict was given (results are flagged)"
-            add("global-skill-isolation", identical or allow_global_skill, detail)
+            disabled = directory in getattr(adapter, "disabled_skill_dirs", ())
+            if disabled:
+                detail += "; disabled for these CLI invocations with skills.config (no files changed)"
+            add("global-skill-isolation", identical or disabled or allow_global_skill, detail)
     try:
         OUTPUT_ROOT.mkdir(exist_ok=True)
         add("output-root", os.access(str(OUTPUT_ROOT), os.W_OK), f"{OUTPUT_ROOT.relative_to(ROOT)}/ writable")
     except OSError as exc:
         add("output-root", False, str(exc))
-    return {"agent": adapter.name, "ok": all(item["ok"] for item in items), "checks": items, "agent_version": agent_version, "mandala_cli_version": version}
+    return {"agent": adapter.name, "ok": all(item["ok"] for item in items), "checks": items, "agent_version": agent_version, "mandala_cli_version": version, "mandala_binary": str(binary) if binary is not None else None, "mandala_binary_sha256": binary_sha}
 
 
 def _tree_bytes(directory: Path) -> Dict[str, bytes]:
     return {str(path.relative_to(directory)): path.read_bytes() for path in sorted(directory.rglob("*")) if path.is_file()}
+
+
+def checked_preflight(adapter, env: Dict[str, str], multi_turn: bool, allow_global_skill: bool, timeout: float) -> dict:
+    report = preflight(adapter, env, multi_turn, allow_global_skill)
+    if adapter.name == "claude":
+        native = {"verdict": "NOT_RUN", "policy": shell.POLICY, "checks": []}
+        if report["ok"]:
+            native = shell.native_shell_preflight(adapter, env, GENERATED, report["mandala_binary"], timeout)
+            if native["verdict"] == "PASS" and native.get("agent_version") != report["agent_version"].split()[0]:
+                native["verdict"] = "FAIL"
+                native["checks"].append({"check": "runtime-version", "ok": False, "detail": "native runtime differs from the prerequisite check"})
+        report["native_shell"] = native
+        report["checks"].append({"check": "native-shell-isolation", "ok": native["verdict"] == "PASS",
+                                 "detail": "independent native Bash preflight: " + native["verdict"]})
+        report["ok"] = report["ok"] and native["verdict"] == "PASS"
+    return report
+
+
+def evaluator_identity() -> dict:
+    names = ["scripts/eval_live.py", "scripts/live_eval_adapters.py", "scripts/live_eval_shell.py",
+             "scripts/live_eval_cases.py", "scripts/live_eval_quality.py", "scripts/live_eval_artifacts.py", "scripts/live_eval_diagnostics.py",
+             "scripts/validate.py", "scripts/validate_quality.py", "scripts/eval_coverage.py",
+             "tests/evals/cases.json", "tests/evals/live_suites.json", "tests/evals/contracts.json"]
+    files = {name: sha256(ROOT / name) for name in names}
+    revision = hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {"sha256": revision, "files": files}
 
 
 # ---------------------------------------------------------------------------
@@ -173,10 +220,16 @@ def run_case(alias: str, entry: dict, fixture: dict, adapter, env: Dict[str, str
     after_turn: Dict[int, dict] = {}
 
     def finish() -> dict:
+        try:
+            isolation.close()
+        except OSError:
+            result.update(status="ENVIRONMENT_ERROR", error={"category": "shell-isolation", "message": "temporary environment cleanup failed"})
+        if "shell_isolation" in result:
+            result["shell_isolation"]["cleanup"] = "FAIL" if (result.get("error") or {}).get("category") == "shell-isolation" else "PASS"
         evidence = artifacts.build_evidence(alias, fixture["id"], len(prompts), result["turns_completed"], before, after_turn)
         return _finish_case(result, recorder, project, case_dir, finals, stderr_parts, keep_dir, evidence)
 
-    with tempfile.TemporaryDirectory(prefix="mandala-live-") as workspace:
+    with tempfile.TemporaryDirectory(prefix="mandala-live-") as workspace, ExitStack() as isolation:
         project = Path(os.path.realpath(workspace)) / "project"
         project.mkdir()
         if ROOT == project or ROOT in project.parents or project in ROOT.parents:
@@ -185,6 +238,14 @@ def run_case(alias: str, entry: dict, fixture: dict, adapter, env: Dict[str, str
         evaluator = cases_mod.Evaluator(project, env, recorder.record)
         # Optional case hook (P1): the agent alone gets a modified environment; the evaluator keeps `env`.
         agent_env = grader["agent_env"](env, Path(os.path.realpath(workspace))) if grader.get("agent_env") else env
+        if adapter.name == "claude":
+            try:
+                agent_env = isolation.enter_context(shell.claude_shell_environment(agent_env, Path(workspace)))
+                result["shell_isolation"] = {"policy": shell.POLICY, "policy_sha256": shell.POLICY_SHA256,
+                                             "file_mode": "0600", "scope": "Claude subprocess only"}
+            except (OSError, shell.ShellIsolationError):
+                result.update(status="ENVIRONMENT_ERROR", error={"category": "shell-isolation", "message": "Claude environment file conflict or creation failure; no settings read or replaced"})
+                return finish()
         try:
             grader["setup"](evaluator)
             result["setup"] = {"status": "ok", "commands": sum(1 for event in recorder.events if event["actor"] == "evaluator")}
@@ -291,6 +352,21 @@ def _finish_case(result: dict, recorder: Recorder, project: Path, case_dir: Path
     (case_dir / "stderr.txt").write_text(normalize_paths("\n".join(stderr_parts), project), encoding="utf-8")
     result = normalize_paths(result, project)
     (case_dir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # Observation only: a failure here must never cost the case artifacts written above.
+    try:
+        sidecar = diagnostics.build_for_case_dir(case_dir, result, evidence, normalized)
+    except Exception as exc:
+        sidecar = {"schema_version": diagnostics.SCHEMA_VERSION, "artifact_type": diagnostics.ARTIFACT_TYPE, "case": result.get("case"), "affects_status": False,
+                   "error": f"diagnostics unavailable: {type(exc).__name__}"}
+    pending = case_dir / "diagnostics.json.tmp"
+    try:
+        pending.write_text(json.dumps(normalize_paths(sidecar, project), ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(str(pending), str(case_dir / "diagnostics.json"))
+    except Exception:
+        try:
+            pending.unlink()
+        except OSError:
+            pass
     if keep_dir is not None and project.exists():
         shutil.copytree(str(project), str(keep_dir), symlinks=True)
     return result
@@ -316,7 +392,7 @@ def write_summary(run_dir: Path, agent: str, meta: dict, results: List[dict], co
     summary = {
         "schema_version": SCHEMA_VERSION, **meta, "agent": agent, "agent_version": pre.get("agent_version"),
         "model": next((result["model"] for result in results if result.get("model")), None),
-        "mandala_cli_version": pre.get("mandala_cli_version"), "preflight": pre, "finished_at": utc_now(),
+        "mandala_cli_version": pre.get("mandala_cli_version"), "mandala_binary": pre.get("mandala_binary"), "mandala_binary_sha256": pre.get("mandala_binary_sha256"), "preflight": pre, "finished_at": utc_now(),
         "counts": dict(sorted(counts.items())), "manual_review_required": sum(1 for result in results if result["manual_review_required"] and result["turns_completed"]),
         "contract_coverage": coverage(results, contracts),
         "cases": [{key: result[key] for key in ("case", "fixture", "status", "manual_review_required", "error")} for result in results],
@@ -337,7 +413,10 @@ def render_report(summary: dict, results: List[dict], contracts: Dict[str, dict]
         f"- Agent: {summary['agent']} {summary.get('agent_version') or '(version unknown)'}; model: {summary.get('model') or 'not observable'}",
         f"- Skill revision: `{summary['skill_git_sha']}`{' (uncommitted changes)' if summary.get('skill_dirty') else ''}",
         f"- SKILL.md SHA-256: `{summary['skill_sha256']}`",
-        f"- Mandala CLI: {summary.get('mandala_cli_version') or 'unavailable'}",
+        f"- quality-evidence.md SHA-256: `{summary.get('quality_evidence_sha256') or 'not recorded (legacy)'}`",
+        f"- Evaluator SHA-256: `{summary.get('evaluator', {}).get('sha256') or 'not recorded (legacy)'}`",
+        f"- Mandala CLI: {summary.get('mandala_cli_version') or 'unavailable'}"
+        + (f" (`{summary['mandala_binary']}`, SHA-256 `{summary['mandala_binary_sha256']}`)" if summary.get("mandala_binary") and summary.get("mandala_binary_sha256") else ""),
         f"- AUTO_PASS {counts.get('AUTO_PASS', 0)}, AUTO_FAIL {counts.get('AUTO_FAIL', 0)}, INCONCLUSIVE {counts.get('INCONCLUSIVE', 0)}, "
         f"ENVIRONMENT_ERROR {counts.get('ENVIRONMENT_ERROR', 0)}, UNSUPPORTED {counts.get('UNSUPPORTED', 0)}, NOT_RUN {counts.get('NOT_RUN', 0)}",
         f"- Cases needing manual response review: {summary['manual_review_required']}", "",
@@ -427,6 +506,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--output-dir", help="empty directory for artifacts (default .eval-live/<run-id>)")
     parser.add_argument("--keep-workdirs", action="store_true", help="copy disposable projects into the run directory")
     parser.add_argument("--allow-global-skill-conflict", action="store_true", help="run even if a user-level mandala Skill differs (results are flagged)")
+    parser.add_argument("--isolate-global-skill", action="store_true", help="Codex only: disable user-level Mandala for these invocations via skills.config; never modify installed skills")
     args = parser.parse_args(argv)
     try:
         contracts, fixtures, manifest = load_inputs()
@@ -452,9 +532,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("--timeout must be positive")
     env = sanitized_env()
     agents = ["codex", "claude"] if args.agent == "all" else [args.agent]
+    adapters = [ADAPTERS[name](args.model) for name in agents]
+    if args.isolate_global_skill:
+        for adapter in adapters:
+            if adapter.name == "codex":
+                adapter.disabled_skill_dirs = tuple(adapter.global_skill_dirs(env))
     multi_turn = any("turns" in fixtures[manifest["cases"][alias]["fixture"]] for alias in aliases)
+    signal.signal(signal.SIGTERM, _terminate)
     if args.preflight:
-        reports = [preflight(ADAPTERS[name](args.model), env, multi_turn, args.allow_global_skill_conflict) for name in agents]
+        reports = [checked_preflight(adapter, env, multi_turn, args.allow_global_skill_conflict, args.timeout) for adapter in adapters]
         print(json.dumps(reports, indent=2))
         return 0 if all(report["ok"] for report in reports) else 2
     run_id = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{args.agent}-{suite}-{secrets.token_hex(3)}"
@@ -464,18 +550,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"eval-live: {exc}", file=sys.stderr)
         return 2
     sha, dirty = git_revision(env)
-    signal.signal(signal.SIGTERM, _terminate)
     codes = []
-    for name in agents:
-        adapter = ADAPTERS[name](args.model)
+    for adapter in adapters:
+        name = adapter.name
         run_dir = run_root / name
         run_dir.mkdir()
         meta = {"run_id": run_id, "started_at": utc_now(), "suite": suite, "cases_requested": aliases, "skill_git_sha": sha, "skill_dirty": dirty,
                 "skill_sha256": sha256(CANONICAL / "SKILL.md"), "cli_contract_sha256": sha256(CANONICAL / "references" / "cli-contract.md"),
+                "quality_evidence_sha256": sha256(CANONICAL / "references" / "quality-evidence.md"),
                 "timeout_seconds": args.timeout, "model_requested": args.model, "global_skill_conflict_allowed": args.allow_global_skill_conflict}
-        pre = preflight(adapter, env, multi_turn, args.allow_global_skill_conflict)
+        meta["global_skill_isolation_requested"] = args.isolate_global_skill
+        meta["evaluator"] = evaluator_identity()
+        pre = checked_preflight(adapter, env, multi_turn, args.allow_global_skill_conflict, args.timeout)
         results = []
-        interrupted = False
+        interrupted = bool(pre.get("native_shell", {}).get("interrupted"))
         try:
             for alias in aliases:
                 entry = manifest["cases"][alias]

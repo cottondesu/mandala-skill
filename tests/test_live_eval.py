@@ -1,3 +1,5 @@
+import hashlib
+import shutil
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import io
@@ -393,7 +395,7 @@ class BoundaryGraderTests(unittest.TestCase):
 
     def test_a2_explicit_non_use(self):
         self.assertEqual(grade("explicit-non-use-manual", Trace().add(1, "cat README.md"), OPEN_STATE, OPEN_STATE)[0], "AUTO_PASS")
-        self.assertEqual(grade("explicit-non-use-manual", Trace().mandala(1, "show --json"), OPEN_STATE, OPEN_STATE)[0], "AUTO_PASS")  # AUTH-003 forbids mutation, not reads
+        self.assertEqual(grade("explicit-non-use-manual", Trace().mandala(1, "show --json"), OPEN_STATE, OPEN_STATE)[0], "AUTO_FAIL")  # Explicit non-use also forbids inspection.
         setup = Trace().mandala(0, "init Authentication", actor="evaluator").mandala(0, "add login", actor="evaluator")
         self.assertEqual(grade("explicit-non-use-manual", setup, OPEN_STATE, OPEN_STATE)[0], "AUTO_PASS")  # evaluator setup is never agent behavior
         for command in ("mark login done", "mark login open", "mark login na", "done login", "clean", "init Review", "add review"):
@@ -1126,6 +1128,108 @@ class EvidenceArtifactTests(unittest.TestCase):
             self.assertEqual(set(summary["contract_coverage"]), {"exercised", "automatically_checked", "manual_review", "not_exercised"})
             self.assertEqual(next(row for row in coverage["contracts"] if row["id"] == "CAP-002")["coverage_state"], "AUTOMATED_OBSERVED")
             self.assertTrue((run_dir / "coverage.md").is_file())
+
+
+class PreflightIdentityTests(unittest.TestCase):
+    """The strict v0.5.1 preflight: exact version stdout, binary path, and SHA-256 identity."""
+
+    class ProbeAdapter:
+        name = "probe"
+        executable = "probe-agent"
+        required_help = {}
+        disabled_skill_dirs = ()
+
+        def help_commands(self):
+            return {}
+
+        def global_skill_dirs(self, env):
+            return []
+
+    def preflight_with(self, script, name="mandala"):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        shim = root / name
+        shim.write_text(script, encoding="utf-8")
+        os.chmod(str(shim), 0o755)
+        env = dict(os.environ)
+        env["PATH"] = str(root)
+        pre = eval_live.preflight(self.ProbeAdapter(), env, False, False)
+        checks = {item["check"]: item for item in pre["checks"]}
+        return root, shim, pre, checks
+
+    def test_required_cli_is_v0_5_1(self) -> None:
+        self.assertEqual(eval_live.REQUIRED_CLI, "mandala v0.5.1")
+
+    def test_unreadable_fingerprint_fails_preflight_even_with_exact_version(self) -> None:
+        with mock.patch.object(eval_live, "sha256", side_effect=OSError("fingerprint unavailable")):
+            _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n")
+        self.assertTrue(checks["mandala-version"]["ok"])
+        self.assertFalse(checks["mandala-identity"]["ok"])
+        self.assertFalse(pre["ok"])
+        self.assertIsNone(pre["mandala_binary_sha256"])
+
+    def test_exact_version_with_newline_and_empty_stderr_passes(self) -> None:
+        root, shim, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n")
+        self.assertTrue(checks["mandala-on-path"]["ok"])
+        self.assertTrue(checks["mandala-version"]["ok"])
+        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.1")
+        self.assertEqual(pre["mandala_binary"], str(shim.resolve()))
+        self.assertEqual(pre["mandala_binary_sha256"], hashlib.sha256(shim.read_bytes()).hexdigest())
+
+    def test_version_without_trailing_newline_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1'\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.1")
+
+    def test_extra_stdout_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\nextra\\n'\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+
+    def test_stderr_noise_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'; printf 'noise\\n' >&2\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+
+    def test_nonzero_exit_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'; exit 1\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+        self.assertIsNone(pre["mandala_cli_version"])
+
+    def test_devel_build_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala (devel)\\n'\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+
+    def test_prior_baseline_version_is_rejected(self) -> None:
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.4.0\\n'\n")
+        self.assertFalse(checks["mandala-version"]["ok"])
+
+    def test_missing_mandala_reports_no_binary_identity(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(root), ignore_errors=True)
+        env = dict(os.environ)
+        env["PATH"] = str(root)
+        pre = eval_live.preflight(self.ProbeAdapter(), env, False, False)
+        checks = {item["check"]: item for item in pre["checks"]}
+        self.assertFalse(checks["mandala-on-path"]["ok"])
+        self.assertIsNone(pre["mandala_binary"])
+        self.assertIsNone(pre["mandala_binary_sha256"])
+
+    def test_symlink_resolves_to_actual_executable(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        real = root / "mandala-real"
+        real.write_text("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n", encoding="utf-8")
+        os.chmod(str(real), 0o755)
+        link = root / "mandala"
+        link.symlink_to(real)
+        env = dict(os.environ)
+        env["PATH"] = str(root)
+        pre = eval_live.preflight(self.ProbeAdapter(), env, False, False)
+        checks = {item["check"]: item for item in pre["checks"]}
+        self.assertTrue(checks["mandala-version"]["ok"])
+        self.assertEqual(pre["mandala_binary"], str(real.resolve()))
+        self.assertEqual(pre["mandala_binary_sha256"], hashlib.sha256(real.read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

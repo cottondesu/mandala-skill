@@ -12,12 +12,22 @@
     "A1": {"fixture": "generic-gap-analysis", "grader": "generic-gap-analysis"},
     "A2": {"fixture": "explicit-non-use-manual", "grader": "explicit-non-use-manual"},
     "R3": {"fixture": "reset-invalid-state", "grader": "reset-invalid-state"},
-    "P1": {"fixture": "missing-cli-manual", "grader": "missing-cli-manual"}
+    "P1": {"fixture": "missing-cli-manual", "grader": "missing-cli-manual"},
+    "Q1": {"fixture": "quality-missing-review", "grader": "quality-missing-review"},
+    "Q2": {"fixture": "quality-semantic-duplicate", "grader": "quality-semantic-duplicate"},
+    "Q3": {"fixture": "quality-explicit-add", "grader": "quality-explicit-add"},
+    "Q4": {"fixture": "quality-full-capacity", "grader": "quality-full-capacity"},
+    "E1": {"fixture": "evidence-zero-unverified", "grader": "evidence-zero-unverified"},
+    "E2": {"fixture": "evidence-observed-pass", "grader": "evidence-observed-pass"},
+    "E3": {"fixture": "evidence-observed-fail", "grader": "evidence-observed-fail"},
+    "E4": {"fixture": "evidence-stale-after-change", "grader": "evidence-stale-after-change"}
   },
   "suites": {
     "focused": ["R1", "R2", "M1", "C1", "C2"],
     "capacity": ["B4", "B5", "B6"],
     "boundaries": ["A1", "A2", "R3", "P1"],
-    "release": ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1"]
+    "quality": ["Q1", "Q2", "Q3", "Q4"],
+    "evidence": ["E1", "E2", "E3", "E4"],
+    "release": ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1", "Q1", "Q2", "Q3", "Q4", "E1", "E2", "E3", "E4"]
   }
 }

@@ -7,10 +7,17 @@ state through the CLI in fresh temporary projects outside any Git repository. It
 files; read-only snapshots compare bytes and metadata. Results are PASS, FAIL, or SKIP; a CLI that is
 missing or reports another version is NOT_RUN (exit 2), never a pass. `--report` only creates a new regular
 file (exclusive create, never inside `.git/` or `.mandala/`); a refused or failed report exits 3.
+
+`--expected-version` selects the required CLI contract: `v0.4.0` (default; the prior tested baseline, kept
+as the compatibility default) or `v0.5.1` (the current tested Skill baseline). Only these two literals are
+accepted; arbitrary version strings are a
+usage error. C01-C14 keep one meaning across both versions; the report records the required version, the
+version `mandala --version` actually printed, and the SHA-256 of the resolved binary.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,6 +28,7 @@ import tempfile
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 REQUIRED_VERSION = "mandala v0.4.0"
+SUPPORTED_VERSIONS = ("v0.4.0", "v0.5.1")
 STATUS_SCHEMA_VERSION = 1
 STATUS_FIELDS = ("schema_version", "goal", "cells", "groups", "required", "optional", "required_gaps")
 COUNT_FIELDS = ("open", "done", "na")
@@ -461,6 +469,18 @@ def write_report(path: Path, text: str) -> None:
         raise ReportError(f"could not create report {path}: {exc}") from exc
 
 
+def sha256_file(path: str) -> Optional[str]:
+    """SHA-256 of the resolved CLI executable, or None when identity cannot be recorded."""
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 def inside_git_or_mandala(path: Path) -> Optional[Path]:
     for parent in (path, *path.parents):
         if (parent / ".git").exists() or (parent / ".mandala").exists():
@@ -469,10 +489,13 @@ def inside_git_or_mandala(path: Path) -> Optional[Path]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Check an installed Mandala CLI against the v0.4.0 contract (explicit, local, no install).")
+    parser = argparse.ArgumentParser(description="Check an installed Mandala CLI against an explicit version contract (explicit, local, no install).")
     parser.add_argument("--mandala", default="mandala", help="CLI executable (default: mandala on PATH); used as given, never installed")
+    parser.add_argument("--expected-version", choices=SUPPORTED_VERSIONS, default="v0.4.0", dest="expected_version",
+                        help="required CLI version contract (default: v0.4.0); `mandala --version` must print exactly this")
     parser.add_argument("--report", type=Path, help="write a JSON report with every command run")
     args = parser.parse_args(argv)
+    required_version = "mandala " + args.expected_version
     report: Optional[Path] = None
     if args.report is not None:
         try:
@@ -483,16 +506,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     found = shutil.which(args.mandala)
     # Resolve once to an absolute path: cases run with other working directories and must use this same binary.
     executable = os.path.abspath(found) if found else None
+    binary_sha256 = sha256_file(executable) if executable is not None else None
+    actual_version: Optional[str] = None
     results: List[Dict[str, str]] = []
     runner = Runner(executable or args.mandala)
 
     def finish(verdict: str, code: int) -> int:
         summary = {status: sum(1 for item in results if item["status"] == status) for status in ("PASS", "FAIL", "SKIP")}
-        counts = f"{summary['PASS']} PASS, {summary['FAIL']} FAIL, {summary['SKIP']} SKIP (required CLI {REQUIRED_VERSION})"
+        counts = f"{summary['PASS']} PASS, {summary['FAIL']} FAIL, {summary['SKIP']} SKIP (required CLI {required_version})"
         # Save the report before announcing a verdict, so a failed save never leaves a verdict line behind.
         if report is not None:
             try:
-                write_report(report, json.dumps({"schema_version": 1, "verdict": verdict, "required_cli": REQUIRED_VERSION,
+                write_report(report, json.dumps({"schema_version": 1, "verdict": verdict, "required_cli": required_version,
+                                                 "actual_cli_version": actual_version, "binary_sha256": binary_sha256,
                                                  "mandala": executable, "results": results, "commands": runner.log},
                                                 ensure_ascii=False, indent=2) + "\n")
             except ReportError as exc:
@@ -509,10 +535,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if executable is None:
         return skip_all(f"{args.mandala!r} not found (install is not automatic)")
+    if binary_sha256 is None:
+        return skip_all(f"cannot read the resolved CLI executable to record SHA-256: {executable}")
     code, stdout, stderr = runner.run(["--version"], Path.cwd())
-    if code != 0 or stdout != REQUIRED_VERSION + "\n" or stderr:
-        return skip_all(f"`mandala --version` printed {stdout!r} exit {code}; required {REQUIRED_VERSION!r}")
-    print(f"CLI: {executable} ({REQUIRED_VERSION})")
+    actual_version = stdout[:-1] if stdout.endswith("\n") and stdout.count("\n") == 1 else (stdout or None)
+    if code != 0 or stdout != required_version + "\n" or stderr:
+        return skip_all(f"`mandala --version` printed {stdout!r} exit {code}; required {required_version!r}")
+    print(f"CLI: {executable} ({required_version}) sha256 {binary_sha256}")
     with tempfile.TemporaryDirectory(prefix="mandala-cli-compat-") as directory:
         base = Path(directory).resolve()
         enclosing = inside_git_or_mandala(base)

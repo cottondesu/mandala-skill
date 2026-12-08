@@ -178,9 +178,9 @@ class PackageTests(unittest.TestCase):
         cases = json.loads((ROOT / "tests" / "evals" / "cases.json").read_text(encoding="utf-8"))
         manifest = json.loads((ROOT / "tests" / "evals" / "live_suites.json").read_text(encoding="utf-8"))
         validate.validate_live_suites(manifest, cases)
-        self.assertEqual(manifest["suites"]["release"], ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1"])
-        self.assertEqual({name: len(members) for name, members in manifest["suites"].items()}, {"focused": 5, "capacity": 3, "boundaries": 4, "release": 12})
-        self.assertEqual(len(manifest["cases"]), 12)
+        self.assertEqual(manifest["suites"]["release"], ["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3", "P1", "Q1", "Q2", "Q3", "Q4", "E1", "E2", "E3", "E4"])
+        self.assertEqual({name: len(members) for name, members in manifest["suites"].items()}, {"focused": 5, "capacity": 3, "boundaries": 4, "quality": 4, "evidence": 4, "release": 20})
+        self.assertEqual(len(manifest["cases"]), 20)
         def changed(**updates):
             result = json.loads(json.dumps(manifest))
             for path, value in updates.items():
@@ -193,12 +193,12 @@ class PackageTests(unittest.TestCase):
             (changed(cases__R1={"fixture": "reset-request", "grader": "reset-request", "prompt": "copied"}), "invalid live case entry"),
             (changed(cases__R1={"fixture": "explicit-clean", "grader": "explicit-clean"}), "live case R1 must use fixture reset-request"),
             (changed(suites__focused=["R1", "R1", "R2", "M1", "C1", "C2"]), "duplicate live alias in suite"),
-            (changed(suites__release=["R1", "R2", "M1", "C1", "C2", "B4", "B5", "A1", "A2", "R3", "P1"]), r"missing \['B6'\]"),
+            (changed(suites__release=[alias for alias in manifest["suites"]["release"] if alias != "B6"]), r"missing \['B6'\]"),
             (changed(suites__capacity=["B4", "B5"]), "live suite capacity must contain"),
             (changed(suites__extra=["Z9"]), "unknown live alias"),
             (changed(suites__boundaries=["A1", "A2", "R3"]), "live suite boundaries must contain"),
             (changed(cases__P1={"fixture": "reset-invalid-state", "grader": "reset-invalid-state"}), "live case P1 must use fixture missing-cli-manual"),
-            (changed(suites__release=["R1", "R2", "M1", "C1", "C2", "B4", "B5", "B6", "A1", "A2", "R3"]), r"missing \['P1'\]"),
+            (changed(suites__release=[alias for alias in manifest["suites"]["release"] if alias != "P1"]), r"missing \['P1'\]"),
             (changed(cases__A1={"fixture": "generic-gap-analysis", "grader": "generic-gap-analysis", "skill_load_required": False}), "invalid live case entry"),
             (changed(cases__a1={"fixture": "generic-gap-analysis", "grader": "generic-gap-analysis"}), "invalid live case alias"),
         )
@@ -217,7 +217,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("COMP-004", fixtures["completion-state-changed"]["contracts"])
         for fixture_id, contract in (("contextual-update", "AUTH-001"), ("completion-state-changed", "COMP-004")):
             with self.subTest(removed=contract):
-                changed = [{**case, "contracts": [cid for cid in case["contracts"] if cid != contract]} if case["id"] == fixture_id else case for case in cases]
+                changed = [{**case, "contracts": [cid for cid in case["contracts"] if cid != contract]} for case in cases]
                 with self.assertRaisesRegex(ValueError, rf"must declare every safety contract; missing \['{contract}'\]"):
                     validate.validate_live_suites(manifest, changed)
         missing_cli = fixtures["missing-cli-manual"]["expected"]
@@ -342,7 +342,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn(validate.PINNED_INSTALL, guide)
             self.assertNotIn("go install github.com/cottondesu/mandala/cmd/mandala@latest", guide)
         for name in ("README.md", "README.ja.md"):
-            self.assertIn("v0.4.0", (ROOT / name).read_text(encoding="utf-8"))
+            self.assertIn("v0.5.1", (ROOT / name).read_text(encoding="utf-8"))
 
     def test_capacity_fixtures_and_manual_rows_are_required(self) -> None:
         cases = json.loads((ROOT / "tests" / "evals" / "cases.json").read_text(encoding="utf-8"))
@@ -399,12 +399,12 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(len(contracts), 23)
         self.assertFalse(task_ids & set(contracts))
         cases = json.loads((ROOT / "tests" / "evals" / "cases.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(cases), 23)
+        self.assertEqual(len(cases), 46)
         self.assertNotIn(example["id"], {case["id"] for case in cases})
-        self.assertEqual(len(json.loads((ROOT / "tests" / "evals" / "activation.json").read_text(encoding="utf-8"))), 11)
+        self.assertEqual(len(json.loads((ROOT / "tests" / "evals" / "activation.json").read_text(encoding="utf-8"))), 22)
         manifest = json.loads((ROOT / "tests" / "evals" / "live_suites.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(manifest["cases"]), 12)
-        self.assertEqual(len(manifest["suites"]["release"]), 12)
+        self.assertEqual(len(manifest["cases"]), 20)
+        self.assertEqual(len(manifest["suites"]["release"]), 20)
         self.assertNotIn(example["id"], {entry["fixture"] for entry in manifest["cases"].values()})
         for name in ("contracts.json", "cases.json", "live_suites.json", "activation.json"):
             self.assertNotIn("version_contracts", (ROOT / "tests" / "evals" / name).read_text(encoding="utf-8"))
