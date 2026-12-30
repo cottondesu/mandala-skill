@@ -47,7 +47,7 @@ SCHEMA_VERSION = 1
 CANONICAL = ROOT / "src" / "mandala"
 GENERATED = ROOT / "dist" / "mandala"
 OUTPUT_ROOT = ROOT / ".eval-live"
-REQUIRED_CLI = "mandala v0.5.1"
+REQUIRED_CLI = "mandala v0.5.2"
 DEFAULT_TIMEOUT = 300.0
 PLACEHOLDER = "<project-root>"
 
@@ -231,7 +231,9 @@ def run_case(alias: str, entry: dict, fixture: dict, adapter, env: Dict[str, str
 
     with tempfile.TemporaryDirectory(prefix="mandala-live-") as workspace, ExitStack() as isolation:
         project = Path(os.path.realpath(workspace)) / "project"
-        project.mkdir()
+        project.mkdir(mode=0o700)
+        if os.name == "posix":
+            os.chmod(project, 0o700)
         if ROOT == project or ROOT in project.parents or project in ROOT.parents:
             raise RuntimeError("disposable project overlaps the repository")
         shutil.copytree(str(GENERATED), str(adapter.skill_dir(project)))

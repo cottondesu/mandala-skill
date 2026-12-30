@@ -159,11 +159,11 @@ class CheckerEntryPointTests(unittest.TestCase):
     def test_required_version_matches_validator_baseline(self) -> None:
         from scripts import validate, eval_live
         # The checker intentionally defaults to the prior v0.4.0 compatibility contract;
-        # v0.5.1 is an explicitly selectable supported baseline, and the validator and
-        # live evaluator agree on v0.5.1 as the current tested Skill baseline.
+        # v0.5.1 and v0.5.2 are explicitly selectable supported baselines, and the validator
+        # and live evaluator agree on v0.5.2 as the current tested Skill baseline.
         self.assertEqual(compat.REQUIRED_VERSION, "mandala v0.4.0")
-        self.assertIn("v0.5.1", compat.SUPPORTED_VERSIONS)
-        self.assertEqual(validate.VERSION_OUTPUT, "mandala v0.5.1")
+        self.assertEqual(compat.SUPPORTED_VERSIONS, ("v0.4.0", "v0.5.1", "v0.5.2"))
+        self.assertEqual(validate.VERSION_OUTPUT, "mandala v0.5.2")
         self.assertEqual(eval_live.REQUIRED_CLI, validate.VERSION_OUTPUT)
 
 
@@ -430,7 +430,7 @@ class ExpectedVersionGateTests(unittest.TestCase):
 
     def test_default_required_version_constant_unchanged(self) -> None:
         self.assertEqual(compat.REQUIRED_VERSION, "mandala v0.4.0")
-        self.assertEqual(compat.SUPPORTED_VERSIONS, ("v0.4.0", "v0.5.1"))
+        self.assertEqual(compat.SUPPORTED_VERSIONS, ("v0.4.0", "v0.5.1", "v0.5.2"))
 
     def test_v051_gate_accepts_v051_cli_and_records_identity(self) -> None:
         shim = self.shim("mandala v0.5.1")
@@ -468,6 +468,78 @@ class ExpectedVersionGateTests(unittest.TestCase):
             compat.main(["--expected-version", "v0.3.0"])
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("invalid choice", errors.getvalue())
+
+
+@unittest.skipIf(os.name == "nt", "POSIX shell shim")
+class ExpectedVersion052GateTests(unittest.TestCase):
+    """`--expected-version v0.5.2` runs C01-C16: the C01-C14 contract plus C15 (`clean` keeps
+    `.mandala/`) and C16 (project trust refusals); v0.4.0 and v0.5.1 keep C01-C14 only."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name).resolve()
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def shim(self, version: str) -> Path:
+        path = self.root / "mandala"
+        path.write_text(f"#!/bin/sh\necho '{version}'\n", encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+        return path
+
+    def test_only_v052_selects_sixteen_cases(self) -> None:
+        self.assertEqual(compat.CASE_IDS, tuple(f"C{index:02d}" for index in range(1, 15)))
+        self.assertEqual(compat.V052_CASE_IDS, ("C15", "C16"))
+        self.assertEqual(compat.case_ids_for_version("v0.5.2"), tuple(f"C{index:02d}" for index in range(1, 17)))
+        self.assertEqual(compat.case_ids_for_version("v0.5.1"), compat.CASE_IDS)
+        self.assertEqual(compat.case_ids_for_version("v0.4.0"), compat.CASE_IDS)
+        self.assertEqual(len(compat.case_ids_for_version("v0.5.2")), 16)
+        self.assertEqual(len(compat.case_ids_for_version("v0.5.1")), 14)
+        self.assertEqual(len(compat.case_ids_for_version("v0.4.0")), 14)
+
+    def test_v052_gate_accepts_v052_cli_and_runs_all_sixteen_cases(self) -> None:
+        shim = self.shim("mandala v0.5.2")
+        report = self.root / "v052.json"
+        code, output = run_main("--mandala", str(shim), "--expected-version", "v0.5.2", "--report", str(report))
+        self.assertEqual(code, 1, output)  # the shim answered --version, then failed every case it reached
+        self.assertIn("(required CLI mandala v0.5.2)", output)
+        self.assertIn(f"CLI: {shim} (mandala v0.5.2)", output)
+        self.assertNotIn("NOT_RUN", output)
+        self.assertFalse(any(line.startswith("PASS C") for line in output.splitlines()))
+        data = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(data["verdict"], "FAIL")
+        self.assertEqual(data["required_cli"], "mandala v0.5.2")
+        self.assertEqual(data["actual_cli_version"], "mandala v0.5.2")
+        self.assertEqual(data["binary_sha256"], hashlib.sha256(shim.read_bytes()).hexdigest())
+        self.assertEqual(data["mandala"], str(shim))
+        self.assertEqual([item["case"] for item in data["results"]], list(compat.case_ids_for_version("v0.5.2")))
+        self.assertEqual(len(data["results"]), 16)
+        self.assertEqual({item["status"] for item in data["results"]}, {"FAIL"})
+
+    def test_v052_gate_rejects_v051_cli_as_not_run(self) -> None:
+        shim = self.shim("mandala v0.5.1")
+        code, output = run_main("--mandala", str(shim), "--expected-version", "v0.5.2")
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 0 PASS, 0 FAIL, 16 SKIP (required CLI mandala v0.5.2)", output)
+        self.assertIn("required 'mandala v0.5.2'", output)
+        self.assertNotIn("PASS C", output)
+
+    def test_v052_gate_rejects_v040_cli_as_not_run(self) -> None:
+        shim = self.shim("mandala v0.4.0")
+        code, output = run_main("--mandala", str(shim), "--expected-version", "v0.5.2")
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 0 PASS, 0 FAIL, 16 SKIP (required CLI mandala v0.5.2)", output)
+        self.assertIn("required 'mandala v0.5.2'", output)
+        self.assertNotIn("PASS C", output)
+
+    def test_default_gate_still_rejects_v052_cli(self) -> None:
+        shim = self.shim("mandala v0.5.2")
+        code, output = run_main("--mandala", str(shim))
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 0 PASS, 0 FAIL, 14 SKIP (required CLI mandala v0.4.0)", output)
+        self.assertIn("required 'mandala v0.4.0'", output)
+        self.assertNotIn("PASS C", output)
 
 
 if __name__ == "__main__":

@@ -20,11 +20,11 @@ def copy_docs(root: Path) -> None:
 
 
 class BaselineTests(unittest.TestCase):
-    def test_baseline_constants_name_cli_v0_5_1(self) -> None:
-        self.assertEqual(validate.CLI_BASELINE, "Mandala CLI v0.5.1")
+    def test_baseline_constants_name_cli_v0_5_2(self) -> None:
+        self.assertEqual(validate.CLI_BASELINE, "Mandala CLI v0.5.2")
         self.assertEqual(validate.CLI_CHECK, "mandala --version")
-        self.assertEqual(validate.VERSION_OUTPUT, "mandala v0.5.1")
-        self.assertEqual(validate.PINNED_INSTALL, "go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1")
+        self.assertEqual(validate.VERSION_OUTPUT, "mandala v0.5.2")
+        self.assertEqual(validate.PINNED_INSTALL, "go install github.com/cottondesu/mandala/cmd/mandala@v0.5.2")
 
     def test_canonical_and_generated_packages_use_release_version_check(self) -> None:
         for package in validate.PACKAGES:
@@ -32,23 +32,23 @@ class BaselineTests(unittest.TestCase):
                 with self.subTest(package=package, file=relative):
                     text = (package / relative).read_text(encoding="utf-8")
                     validate.validate_cli_baseline(text, relative)
-                    self.assertIn("Mandala CLI v0.5.1", text)
+                    self.assertIn("Mandala CLI v0.5.2", text)
                     self.assertIn("mandala --version", text)
-                    self.assertIn("mandala v0.5.1", text)
+                    self.assertIn("mandala v0.5.2", text)
                     self.assertIn("mandala --help", text)
                     self.assertIn("mandala <command> --help", text)
                     self.assertNotIn("v0.3.0", text)
 
-    def test_cli_contract_records_v0_5_1_release(self) -> None:
+    def test_cli_contract_records_v0_5_2_release(self) -> None:
         text = (validate.PACKAGES[0] / CONTRACT).read_text(encoding="utf-8")
-        self.assertIn("tag `v0.5.1`, release commit `2b2a3e6cac3543d0e0810c747e3bfa45981504a2`", text)
+        self.assertIn("tag `v0.5.2`, release commit `e87eee376834c70627b20724a23073ad1311c5af`", text)
         self.assertIn(validate.PINNED_INSTALL, text)
         validate.validate_status_contract(text, CONTRACT)
 
     def test_baseline_validation_rejects_missing_or_obsolete_guidance(self) -> None:
-        valid = "Mandala CLI v0.5.1; mandala --version; mandala v0.5.1"
+        valid = "Mandala CLI v0.5.2; mandala --version; mandala v0.5.2"
         validate.validate_cli_baseline(valid, "fixture")
-        for token in ("Mandala CLI v0.5.1", "mandala --version", "mandala v0.5.1"):
+        for token in ("Mandala CLI v0.5.2", "mandala --version", "mandala v0.5.2"):
             with self.subTest(missing=token), self.assertRaisesRegex(ValueError, "missing CLI baseline/version check"):
                 validate.validate_cli_baseline(valid.replace(token, ""), "fixture")
         for obsolete in (
@@ -64,25 +64,26 @@ class BaselineTests(unittest.TestCase):
                 validate.validate_cli_baseline(valid + "\n" + obsolete, "fixture")
 
     def test_previous_baseline_is_rejected_as_current(self) -> None:
-        valid = "Mandala CLI v0.5.1; mandala --version; mandala v0.5.1"
+        valid = "Mandala CLI v0.5.2; mandala --version; mandala v0.5.2"
         for stale in (
             "Tested baseline: Mandala CLI v0.3.0",
             "release output `mandala v0.3.0`",
             "go install github.com/cottondesu/mandala/cmd/mandala@v0.3.0",
             "Mandala CLI v0.4.0",
             "Mandala CLI v0.5.0",
+            "Mandala CLI v0.5.1",
         ):
             with self.subTest(stale=stale), self.assertRaisesRegex(ValueError, "stale or unpinned CLI baseline"):
                 validate.validate_cli_baseline(valid + "\n" + stale, "fixture")
-        old = valid.replace("v0.5.1", "v0.3.0")
+        old = valid.replace("v0.5.2", "v0.3.0")
         with self.assertRaisesRegex(ValueError, "missing CLI baseline/version check"):
             validate.validate_cli_baseline(old, "fixture")
         # The Skill repository's own version is not a CLI baseline token.
         validate.validate_cli_baseline(valid + "\nmandala-skill v0.5.0", "fixture")
 
     def test_sentence_punctuation_is_not_part_of_a_version(self) -> None:
-        valid = "Mandala CLI v0.5.1; mandala --version; mandala v0.5.1"
-        for sentence in ("The baseline is Mandala CLI v0.5.1.", "It prints mandala v0.5.1.", "Run cmd/mandala@v0.5.1.", "基準は mandala v0.5.1。"):
+        valid = "Mandala CLI v0.5.2; mandala --version; mandala v0.5.2"
+        for sentence in ("The baseline is Mandala CLI v0.5.2.", "It prints mandala v0.5.2.", "Run cmd/mandala@v0.5.2.", "基準は mandala v0.5.2。"):
             with self.subTest(sentence=sentence):
                 validate.validate_cli_baseline(valid + "\n" + sentence, "fixture")
         for stale in ("Mandala v0.3.0 is the baseline.", "It prints mandala v0.3.0."):
@@ -90,7 +91,7 @@ class BaselineTests(unittest.TestCase):
                 validate.validate_cli_baseline(valid + "\n" + stale, "fixture")
 
     def test_latest_is_never_the_pinned_baseline(self) -> None:
-        valid = "Mandala CLI v0.5.1; mandala --version; mandala v0.5.1"
+        valid = "Mandala CLI v0.5.2; mandala --version; mandala v0.5.2"
         with self.assertRaisesRegex(ValueError, "stale or unpinned CLI baseline"):
             validate.validate_cli_baseline(valid + "\ngo install github.com/cottondesu/mandala/cmd/mandala@latest", "fixture")
         for name in ("README.md", "docs/INSTALLATION.md", "docs/INSTALLATION.ja.md"):
@@ -98,7 +99,7 @@ class BaselineTests(unittest.TestCase):
                 root = Path(directory)
                 copy_docs(root)
                 target = root / name
-                target.write_text(target.read_text(encoding="utf-8").replace("@v0.5.1", "@latest"), encoding="utf-8")
+                target.write_text(target.read_text(encoding="utf-8").replace("@v0.5.2", "@latest"), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     validate.validate_documentation(root)
 
@@ -106,9 +107,9 @@ class BaselineTests(unittest.TestCase):
         for name in ("README.md", "README.ja.md", "docs/INSTALLATION.md", "docs/INSTALLATION.ja.md"):
             with self.subTest(file=name):
                 text = (ROOT / name).read_text(encoding="utf-8")
-                self.assertIn("go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1", text)
+                self.assertIn("go install github.com/cottondesu/mandala/cmd/mandala@v0.5.2", text)
                 self.assertIn("mandala --version", text)
-                self.assertIn("mandala v0.5.1", text)
+                self.assertIn("mandala v0.5.2", text)
                 self.assertIn("mandala --help", text)
                 self.assertIn("mandala <command> --help", text)
                 self.assertIn("status --json", text)
@@ -127,7 +128,7 @@ class BaselineTests(unittest.TestCase):
 
     def test_documentation_validation_rejects_stale_baseline_or_help_check(self) -> None:
         for name in DOCS:
-            changes = [("v0.5.1", "v0.2.0"), ("v0.5.1", "v0.3.0"), ("mandala --version", "mandala --help")]
+            changes = [("v0.5.2", "v0.2.0"), ("v0.5.2", "v0.3.0"), ("mandala --version", "mandala --help")]
             for before, after in changes:
                 with self.subTest(file=name, replacement=(before, after)), tempfile.TemporaryDirectory() as directory:
                     root = Path(directory)
@@ -348,14 +349,14 @@ class BaselineTests(unittest.TestCase):
         cases = json.loads((ROOT / "tests/evals/cases.json").read_text(encoding="utf-8"))
         new_project = next(case for case in cases if case["id"] == "new-explicit-project")
         self.assertIn("mandala --version", new_project["expected"][0])
-        self.assertIn("mandala v0.5.1", new_project["expected"][0])
+        self.assertIn("mandala v0.5.2", new_project["expected"][0])
         missing_cli = next(case for case in cases if case["id"] == "missing-cli")
         self.assertIn("mandala --version", missing_cli["prompt"])
         self.assertNotIn("v0.3.0", json.dumps(cases))
 
 
 class BatchSafetyTextTests(unittest.TestCase):
-    """The v0.5.1 batch safety instructions cannot silently disappear from the shipped Skill."""
+    """The v0.5.2 batch safety instructions cannot silently disappear from the shipped Skill."""
 
     SKILL_SENTENCES = (
         "`batch` apply and uncertain calls follow every mutation rule, including this turn's fresh `show --json`.",
@@ -412,6 +413,54 @@ class BatchSafetyTextTests(unittest.TestCase):
             for sentence in required:
                 with self.subTest(package=package, sentence=sentence):
                     self.assertIn(sentence, prose)
+
+
+class V052ContractTextTests(unittest.TestCase):
+    """The shipped Skill and contract keep the CLI v0.5.2 terms: the `clean` boundary,
+    project trust and OS scope, `E_STATE_INVALID` versus `E_IO`, and the prohibition on
+    altering owners, modes, or ACLs."""
+
+    SKILL_TERMS = (
+        "Mandala CLI v0.5.2",
+        "`clean` keeps `.mandala/` (`E_NO_PROJECT` after)",
+        "On `E_STATE_INVALID`",
+        "never alter modes/owners/ACLs",
+    )
+    CONTRACT_TERMS = (
+        "Tested baseline: Mandala CLI v0.5.2",
+        "release commit `e87eee376834c70627b20724a23073ad1311c5af`",
+        "keeping `.mandala/`",
+        "never removes `.mandala/` itself",
+        "report `E_NO_PROJECT` (exit `2`) instead of falling through to an outer project",
+        "`init` at the same location reuses that `.mandala/`",
+        "is retained with `E_STATE_INVALID` (exit `2`)",
+        "`E_STATE_INVALID`",
+        "`E_IO`",
+        "local `APFS`",
+        "`CGO_ENABLED=0` builds refuse every project operation with `E_STATE_INVALID`",
+        "`ext4`",
+        "`XFS`",
+        "`Btrfs`",
+        "sticky or group/other-writable ancestor such as `/tmp`",
+        "fixed local `NTFS` only",
+        r"`C:\path\to\project`",
+        "Mandala never rewrites owners, modes, or ACLs; agents and Skills must never run `chmod`, `chown`, ACL edits",
+    )
+
+    def test_skill_retains_v052_terms(self) -> None:
+        for package in validate.PACKAGES:
+            text = (package / "SKILL.md").read_text(encoding="utf-8")
+            for term in self.SKILL_TERMS:
+                with self.subTest(package=package, term=term):
+                    self.assertIn(term, text)
+
+    def test_cli_contract_retains_v052_terms(self) -> None:
+        for package in validate.PACKAGES:
+            text = (package / CONTRACT).read_text(encoding="utf-8")
+            validate.validate_cli_baseline(text, CONTRACT)
+            for term in self.CONTRACT_TERMS:
+                with self.subTest(package=package, term=term):
+                    self.assertIn(term, text)
 
 
 if __name__ == "__main__":

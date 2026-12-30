@@ -19,9 +19,9 @@ from scripts import validate
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "references/quality-evidence.md"
 CASES_PATH = ROOT / "tests" / "evals" / "cases.json"
-SKILL_SHA256 = "f69373f1949f8a79e64eaca1e03c775541ca55ea2af076265ffb3d4dc3ab945c"  # SKILL.md must not change
-CLI_CONTRACT_SHA256 = "8e18ad9bcb4f8bf4a8a34d70cc5c594afeea3691d5912f54e10d0b27491bb9a0"
-OUTSIDE_SECTION_SHA256 = "2cf894007d0dc8900dcbd30f4fd5b9b247fbbcd21d230cec8fd67ce8dc167566"
+SKILL_SHA256 = "19f270d268eb514144a489cf0ca5e657778b0d8438e748680aff80afeecda2f3"  # SKILL.md must not change
+CLI_CONTRACT_SHA256 = "1fdfa014bcc509cf5607d250df1f05aec83154cea7f7295fe99d108ea2ade358"
+OUTSIDE_SECTION_SHA256 = "c2e88e72647ff015c07c43240b070638b68090b6be18fd8d87e77d777b7b432d"
 
 SKIP_RULE = ("If an existing cell clearly and fully covers an item you are proposing, say so and add nothing; "
              "an explicit user request to add a named cell stays authorized and follows the rules here.")
@@ -69,7 +69,7 @@ class ExplicitAddOverlapTests(unittest.TestCase):
         case = cases()["quality-explicit-add-overlap"]
         self.assertEqual(case["contracts"], ["AUTH-001", "STATE-001", "STATE-002", "STATE-003"])
         self.assertEqual(case["prompt"], LIVE_A2_PROMPT)  # the request names no cell ID
-        self.assertIn("Mandala CLI v0.5.1", case["setup"])
+        self.assertIn("Mandala CLI v0.5.2", case["setup"])
         expected = "\n".join(case["expected"])
         for fragment in ("fresh show --json in this user turn before mutation",
                          "without requiring the user to name a cell ID",

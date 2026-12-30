@@ -6,7 +6,7 @@
 
 ## 前提条件と互換性
 
-Mandala CLI を別途インストールし、`mandala` を `PATH` から実行できるようにしてください。実行可否とバージョンの確認には `mandala --version` を使い、検証対象の release では `mandala v0.5.1` と表示されます。この Skill で検証した基準は **Mandala CLI v0.5.1** です。他のバージョンとの実行時互換は宣言していません。前基準 v0.4.0 との明示チェック互換は [tests/README.ja.md](tests/README.ja.md#実-cli-互換性チェック) に文書化し、証跡としてのみ記録します。[CLI の導入手順](docs/INSTALLATION.ja.md#cli-のインストール)には固定コマンド `go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1` があります。構文の確認には `mandala --help` または `mandala <command> --help` を使います。
+Mandala CLI を別途インストールし、`mandala` を `PATH` から実行できるようにしてください。実行可否とバージョンの確認には `mandala --version` を使い、検証対象の release では `mandala v0.5.2` と表示されます。この Skill で検証した基準は **Mandala CLI v0.5.2** です。他のバージョンとの実行時互換は宣言していません。前基準 v0.4.0・v0.5.1 との明示チェック互換は [tests/README.ja.md](tests/README.ja.md#実-cli-互換性チェック) に文書化し、証跡としてのみ記録します。[CLI の導入手順](docs/INSTALLATION.ja.md#cli-のインストール)には固定コマンド `go install github.com/cottondesu/mandala/cmd/mandala@v0.5.2` があります。構文の確認には `mandala --help` または `mandala <command> --help` を使います。
 
 ## 対応エージェントと導入先
 
@@ -36,7 +36,7 @@ Mandala の coverage quality review を明示的に依頼すると、宣言済�
 
 途中経過の集計には `mandala --project <project-root> status --json` を使えます。状態を変更せずに required / optional の leaf 数を出力し、required gap が残る exit `1` でも有効な JSON を出力します。毎ターンの必須手順ではありません。状態を変更する前の確認は引き続き `show --json`、残っている required leaf の ID は `gaps --required --json` で確認します。`status --json` は完了判定の `gaps --required --json` の代わりにはなりません。schema は [CLI 契約](src/mandala/references/cli-contract.md#status-json)を参照してください。
 
-`.mandala/` は CLI の管理領域です。Skill は `state.json` の直接編集、そこへのメモや台帳の追加、`.gitignore` や Git exclude の直接変更、`clean` の自動実行を禁止します。追跡中の完了を主張する直前には、同じ user turn で新しい `gaps --required --json` を実行し、終了コードと有効な JSON の両方を確認します。required gap が 0 でも、**現在宣言されている** required leaf が解決したことだけを意味し、空の計画でも同じ結果になります。網羅性、実作業の完了、test 成功、release readiness が証明されたわけではありません。
+`.mandala/` は CLI の管理領域です。Skill は `state.json` の直接編集、そこへのメモや台帳の追加、`.gitignore` や Git exclude の直接変更、`clean` の自動実行を禁止します。明示的な `clean` は有効で信頼できる `state.json` だけを削除し、`.mandala/` の境界ディレクトリは残します。後続の読み取りは外側の project に落ちず `E_NO_PROJECT`（exit `2`）を返します。追跡中の完了を主張する直前には、同じ user turn で新しい `gaps --required --json` を実行し、終了コードと有効な JSON の両方を確認します。required gap が 0 でも、**現在宣言されている** required leaf が解決したことだけを意味し、空の計画でも同じ結果になります。網羅性、実作業の完了、test 成功、release readiness が証明されたわけではありません。
 
 完了報告では、宣言された Mandala coverage、独立した検証、残る不確実性を分けます。証拠は `OBSERVED`、`DOCUMENTED`、`REPORTED`、`NOT_VERIFIED`、`FAILED` として扱い、観測方法と成否は別の情報です。したがって `OBSERVED` は PASS を意味しません。関連する変更前の証拠は変更後の成果物を検証しません。詳しくは [Coverage quality and evidence](src/mandala/references/quality-evidence.md)を参照してください。
 
@@ -57,7 +57,7 @@ build、validation、test は Python 標準ライブラリだけで動き、ネ�
 
 `make release-check` は `make build`、`make check`、`make test` を順番に実行した後、ローカルの Git hygiene（`git diff --check`、生成物や cache が tracked でないこと、`dist/mandala/` が tracked の `.gitignore` で ignore されていること、古い分割配布 layout への参照がないこと）を検査します。未 commit の変更があっても実行でき、live agent は起動せず、release も公開しません。
 
-`make cli-compat`（必要に応じて `MANDALA=/absolute/path/to/mandala`）は、導入済みの Mandala CLI に対して実 CLI 互換性 case `C01`–`C14` を使い捨て project で実行します。既定の実行は前基準 v0.4.0 の契約を、`make cli-compat-051`（または `--expected-version v0.5.1`）は現行の検証済み基準を確認します。CLI を導入することはなく、CLI がない場合や別の version の場合は PASS ではなく `NOT_RUN` と報告します。`make release-check` と CI には含まれません。詳しくは[実 CLI 互換性チェック](tests/README.ja.md#実-cli-互換性チェック)を参照してください。
+`make cli-compat-052`（必要に応じて `MANDALA=/absolute/path/to/mandala`、または `--expected-version v0.5.2`）は、導入済みの Mandala CLI に対して現行基準の実 CLI 互換性 case `C01`–`C16` を使い捨て project で実行し、`scripts/cli_batch_compat.py` は `BATCH-01`–`BATCH-10` の batch 契約を確認します。`make cli-compat`（既定 `v0.4.0`）と `make cli-compat-051`（`--expected-version v0.5.1`）は前基準の `C01`–`C14` 契約チェックを証跡としてのみ維持します。CLI を導入することはなく、CLI がない場合や別の version の場合は PASS ではなく `NOT_RUN` と報告します。`make release-check` と CI には含まれません。Linux では、sticky な `/tmp` の外にある対応 filesystem 上の専用 directory を `TMPDIR` に設定してから実行してください。詳しくは[実 CLI 互換性チェック](tests/README.ja.md#実-cli-互換性チェック)を参照してください。
 
 ローカルの live-agent harness は、重要度の高い 20 のシナリオを使い捨て project 上で Codex または Claude Code に実行させ、command trace と Mandala state を検査します。従来の suite は `focused`（5件）、`capacity`（3件）、`boundaries`（4件）のままで、`quality` に Q1-Q4、`evidence` に E1-E4 を追加し、`release` は全20件を含みます。release suite の fixture が宣言する範囲は23個の安全契約すべてを含みますが、これは宣言された範囲であり、各契約が自動で検証された証明ではありません。明示的に実行したときだけ動き、CI では実行せず、各 agent CLI 自身のログインが必要です。`AUTO_PASS` が対象とするのは決定的な trace/state 検査だけです。観点の意味、証拠の説明、過剰な完了主張、利用者の意図は手動確認が必須です。詳しくは[live 評価ガイド](tests/README.ja.md#live-agent-評価-harness)を参照してください。
 

@@ -44,7 +44,7 @@ class NativeProbeStub:
             elif command == "whence -p mandala":
                 value = shutil.which("mandala", path=env.get("PATH"))
             elif command == "mandala --version":
-                value = "mandala v0.5.1"
+                value = "mandala v0.5.2"
             else:
                 words = shlex.split(command)
                 names = words[3:] if Path(words[0]).name == "shasum" else words[1:]

@@ -12,8 +12,8 @@ from scripts import live_eval_cases, live_eval_quality, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "references/quality-evidence.md"
-BEFORE_G2_SHA256 = "2cf894007d0dc8900dcbd30f4fd5b9b247fbbcd21d230cec8fd67ce8dc167566"  # quality-evidence.md before the section was added
-SKILL_SHA256 = "f69373f1949f8a79e64eaca1e03c775541ca55ea2af076265ffb3d4dc3ab945c"  # SKILL.md must not change for this guidance
+BEFORE_G2_SHA256 = "c2e88e72647ff015c07c43240b070638b68090b6be18fd8d87e77d777b7b432d"  # quality-evidence.md before the section was added
+SKILL_SHA256 = "19f270d268eb514144a489cf0ca5e657778b0d8438e748680aff80afeecda2f3"  # SKILL.md must not change for this guidance
 
 
 def section(text: str) -> str:

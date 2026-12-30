@@ -11,21 +11,21 @@ Mandala records declared coverage, not verified evidence. Read **both** [the CLI
 
 Mutate state only when the user clearly asks to use Mandala or update its state, or an unmistakable active Mandala-tracking context already exists. General planning, review, gap analysis, or task management alone must not start Mandala state. If the user explicitly asks not to use Mandala, do not mutate Mandala state. Run no Mandala command for that request, not even dry-run, and never inspect its state.
 
-Use installed `mandala` from PATH; check `mandala --version` alone (Mandala CLI v0.5.1: `mandala v0.5.1`). `mandala --help` and `mandala <command> --help` discover syntax, not version. If unavailable, report the prerequisite: [installation guide](https://github.com/cottondesu/mandala-skill/blob/main/docs/INSTALLATION.md). Do not create a custom or fake `.mandala/` state implementation. Do not auto-install, download binaries, or run installers.
+Use installed `mandala` from PATH; check `mandala --version` alone (Mandala CLI v0.5.2: `mandala v0.5.2`). `mandala --help` and `mandala <command> --help` discover syntax, not version. If unavailable, report the prerequisite: [installation guide](https://github.com/cottondesu/mandala-skill/blob/main/docs/INSTALLATION.md). Do not create a custom or fake `.mandala/` state implementation. Do not auto-install, download binaries, or run installers.
 
-Confirm the project root for `mandala --project <project-root> <command>`; never target `.mandala`. Pass goals and IDs as separate arguments without shell interpolation.
+Confirm `<project-root>` for `mandala --project <project-root> <command>` (Windows: `C:\...` drive path only), never `.mandala`. Pass separate args without shell interpolation.
 
 ## Mutating state safely
 
-Before the first Mandala mutation in each new user turn, run `mandala --project <project-root> show --json` and inspect the current state. A state inspection from an earlier turn does not satisfy this requirement. One fresh inspection may cover tightly coupled mutations this turn; refresh if state may have changed externally. Preserve an existing goal and cells. If the goal belongs to another task or state is invalid or uncertain, stop mutations and resolve with the user. Treat exit `2` as an error; initialize only when tracking is authorized and state is absent.
+Before the first Mandala mutation in each new user turn, run `mandala --project <project-root> show --json` and inspect the current state. A state inspection from an earlier turn does not satisfy this requirement. One fresh read may cover coupled edits this turn; refresh if state may have changed externally. Keep goal and cells. If the goal is another task's or state is invalid/uncertain, stop mutations and resolve with the user. Exit `2` is an error; `init` only when authorized and state is absent (`E_NO_PROJECT`).
 
 A request to reset, reinitialize, or start Mandala over does not by itself authorize `clean` or deletion of existing state. For such requests, run `show --json` first. If valid state exists, preserve it without `clean` or `init`, explain that reinitialization requires deleting existing state, and ask for a separate explicit destructive request before deletion. A backup does not authorize deletion.
 
-If state is invalid or corrupt, report the problem without automatically deleting or repairing it. CLI v0.5.1 retains corrupt state with `clean`. Then stop; suggest no recovery action or state-file operation.
+If state is invalid or corrupt, report the problem without automatically deleting or repairing it. On `E_STATE_INVALID` (corrupt or untrusted path/owner/mode/ACL; `clean` keeps it), stop: never alter modes/owners/ACLs or suggest recovery/file ops.
 
-`clean` requires a separate, explicit destructive request to remove Mandala state; do not run it at task completion.
+`clean` requires a separate, explicit destructive request to remove Mandala state; do not run it at task completion. `clean` keeps `.mandala/` (`E_NO_PROJECT` after).
 
-`.mandala/` belongs to Mandala CLI. Never directly edit `.mandala/state.json` or create notes, plans, ledgers, logs, scratch files, or agent metadata under `.mandala/`. Do not delete arbitrary files there; make transitions through the CLI only. Do not edit `.gitignore`, `.git/info/exclude`, or global Git config for Mandala; `init` handles repository-local exclusion.
+`.mandala/` is CLI-owned. Never directly edit `.mandala/state.json` or create notes, plans, ledgers, logs, scratch files, or agent metadata under `.mandala/`. Delete nothing there (keep `.mandala/`); use CLI transitions only. Never edit `.gitignore`, `.git/info/exclude`, or Git config; `init` handles local exclusion.
 
 `batch` apply and uncertain calls follow every mutation rule, including this turn's fresh `show --json`. Validated `--dry-run` and help are read-only. If apply output fails (exit `2`, SIGPIPE, interruption), state may already be saved: run a fresh `show --json`; never blindly re-run. Serialize writers; no exactly-once guarantee. Its success or preview never replaces the fresh `gaps --required --json` gate.
 

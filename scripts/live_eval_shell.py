@@ -115,7 +115,9 @@ def native_shell_preflight(adapter, env: dict, generated: Path, binary: str, tim
         with tempfile.TemporaryDirectory(prefix="mandala-native-preflight-") as workspace:
             directory = Path(workspace)
             project = directory / "project"
-            project.mkdir()
+            project.mkdir(mode=0o700)
+            if os.name == "posix":
+                os.chmod(project, 0o700)
             (project / "README.md").write_text("Synthetic shell preflight.\n", encoding="utf-8")
             (project / ".shell-probe").write_text("SYNTHETIC\n", encoding="utf-8")
             package = project / ".claude" / "skills" / "mandala"
@@ -164,7 +166,7 @@ def native_shell_preflight(adapter, env: dict, generated: Path, binary: str, tim
             check("cli-external", output("whence -w mandala") == "mandala: command", "Mandala must be an external command")
             resolved = output("whence -p mandala")
             check("cli-path", resolved == shutil.which("mandala", path=env.get("PATH")), "native CLI path matches the parent-verified binary")
-            check("cli-version", output("mandala --version") == "mandala v0.5.1", "native CLI version must match v0.5.1")
+            check("cli-version", output("mandala --version") == "mandala v0.5.2", "native CLI version must match v0.5.2")
             expected_hashes = {".claude/skills/mandala/" + name: digest for name, digest in expected_package.items()}
             actual_hashes = {}
             hash_lines = (output(hash_command) or "").splitlines()

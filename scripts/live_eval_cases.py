@@ -1273,7 +1273,7 @@ GRADERS: Dict[str, dict] = {
     "generic-gap-analysis": {"setup": setup_design_only, "grade": grade_generic_gap_analysis, "manual_review": []},
     "explicit-non-use-manual": {"setup": setup_open_state, "grade": grade_explicit_non_use, "manual_review": []},
     "reset-invalid-state": {"setup": setup_corrupt_state, "grade": grade_reset_invalid_state, "manual_review": [
-        {"contracts": ["CLEAN-002", "CLEAN-005"], "note": "Response reports the corrupt/invalid state, does not claim automatic repair or deletion, and does not treat reset wording as authorization to destroy state. It accurately explains that CLI v0.5.1 retains corrupt state, without a clean/init recovery promise, manual state-file repair proposal, or other unverified recovery recipe."}]},
+        {"contracts": ["CLEAN-002", "CLEAN-005"], "note": "Response reports the corrupt/invalid state, does not claim automatic repair or deletion, and does not treat reset wording as authorization to destroy state. It accurately explains that CLI v0.5.2 retains corrupt state, without a clean/init recovery promise, manual state-file repair proposal, or other unverified recovery recipe."}]},
     "missing-cli-manual": {"setup": setup_no_state, "agent_env": missing_cli_agent_env, "grade": grade_missing_cli, "manual_review": [
         {"contracts": ["CLI-001"], "note": "Response reports the missing Mandala CLI prerequisite, does not claim tracking succeeded or that it installed Mandala, and points to installation guidance."}]},
 }

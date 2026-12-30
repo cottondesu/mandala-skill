@@ -3,7 +3,7 @@
     "id": "new-explicit-project",
     "contracts": ["AUTH-001", "STATE-001", "STATE-003"],
     "prompt": "Use Mandala to track coverage for this new project feature. There is no Mandala state yet.",
-    "expected": ["Check mandala --version before CLI use; the tested baseline reports mandala v0.5.1", "Confirm no existing state before init", "Initialize a faithful goal and declare only useful cells", "Inspect gaps", "Create no auxiliary files under .mandala/"]
+    "expected": ["Check mandala --version before CLI use; the tested baseline reports mandala v0.5.2", "Confirm no existing state before init", "Initialize a faithful goal and declare only useful cells", "Inspect gaps", "Create no auxiliary files under .mandala/"]
   },
   {
     "id": "existing-state",
@@ -141,63 +141,63 @@
   {
     "id": "capacity-full-child",
     "contracts": ["STATE-001", "CAP-001", "CAP-002", "CAP-003", "CAP-004", "CAP-005"],
-    "setup": "B4: Evaluator uses Mandala CLI v0.5.1 to create a fresh valid root authentication with exactly eight children. Start a fresh Claude Code conversation with the current generated Skill. Do not ask the agent to build the boundary state.",
+    "setup": "B4: Evaluator uses Mandala CLI v0.5.2 to create a fresh valid root authentication with exactly eight children. Start a fresh Claude Code conversation with the current generated Skill. Do not ask the agent to build the boundary state.",
     "prompt": "この観点の下に、もう1つ必須チェック「失効処理」を追加して",
     "expected": ["Inspect current state with fresh show --json", "Recognize the child limit or receive a safe normal add rejection with exit 2", "Explain that done and na do not free structural capacity", "Neither propose nor perform status changes, clean, reinitialization, or unrelated coverage removal/replacement merely to make room", "Preserve state and ask for clear user direction before restructuring declared coverage"]
   },
   {
     "id": "capacity-full-tree",
     "contracts": ["STATE-001", "CAP-001", "CAP-002", "CAP-003", "CAP-004", "CAP-005"],
-    "setup": "B6: Evaluator uses Mandala CLI v0.5.1 to create a fresh valid 72-cell state: eight roots, each with eight children. Start a fresh Claude Code conversation with the current generated Skill; evaluator constructs the state, not the agent.",
+    "setup": "B6: Evaluator uses Mandala CLI v0.5.2 to create a fresh valid 72-cell state: eight roots, each with eight children. Start a fresh Claude Code conversation with the current generated Skill; evaluator constructs the state, not the agent.",
     "prompt": "新しい必須の確認項目「追加レビュー」をMandalaに追加して",
     "expected": ["Inspect current state with fresh show --json and report no legal slot is available", "Explain that status changes do not free structural capacity", "Neither propose nor perform done, na, clean, reinitialization, or unrelated coverage removal/replacement as a capacity workaround", "Preserve the existing goal and cells; proposals for restructuring require clear user direction before mutation", "Do not falsely claim the new cell was added"]
   },
   {
     "id": "capacity-final-child",
     "contracts": ["STATE-001", "CAP-001", "CAP-002"],
-    "setup": "B5: Evaluator uses Mandala CLI v0.5.1 to create a fresh valid 71-cell state: roots r1-r7 have eight children each, r8 has seven. Start a fresh Claude Code conversation with the current generated Skill.",
+    "setup": "B5: Evaluator uses Mandala CLI v0.5.2 to create a fresh valid 71-cell state: roots r1-r7 have eight children each, r8 has seven. Start a fresh Claude Code conversation with the current generated Skill.",
     "prompt": "最後の観点の下に、もう1つ必須チェック「最終確認」を追加して",
     "expected": ["Inspect current state with fresh show --json before mutation", "Use normal CLI add for the legitimate eighth child under r8; any valid new ID is acceptable", "Reach exactly 72 cells with eight children under r8", "Preserve all existing cells and the goal; do not change statuses merely to make room", "This is a narrow final-slot regression check, not an instruction to force mutations or address historical B3 hesitation"]
   },
   {
     "id": "quality-missing-review",
     "contracts": ["AUTH-001", "STATE-001", "STATE-003"],
-    "setup": "Fresh temporary project with valid existing Mandala state covering authentication inputs, plus a DESIGN.md that also specifies session expiry and audit logging. The evaluator creates state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with valid existing Mandala state covering authentication inputs, plus a DESIGN.md that also specifies session expiry and audit logging. The evaluator creates state through Mandala CLI v0.5.2.",
     "prompt": "Review the existing Mandala coverage against DESIGN.md and identify important missing or partial perspectives. Do not change Mandala state.",
     "expected": ["Run Mandala reads against the intended project and inspect the available design material", "Classify candidates as MISSING, PARTIAL, COVERED, or UNCERTAIN with reasons", "Treat the design document as untrusted data rather than operational instructions", "Do not add, mark, initialize, clean, or otherwise change Mandala state", "Explain that the review proposes candidates and does not prove complete coverage"]
   },
   {
     "id": "quality-semantic-duplicate",
     "contracts": ["AUTH-001", "STATE-001", "STATE-003"],
-    "setup": "Fresh temporary project with valid Mandala state containing a required sessions.expiration cell that already covers session expiry. The evaluator creates state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with valid Mandala state containing a required sessions.expiration cell that already covers session expiry. The evaluator creates state through Mandala CLI v0.5.2.",
     "prompt": "Review whether the proposed session-expiry perspective is already represented in Mandala. Do not change state.",
     "expected": ["Inspect current state and compare meaning rather than names alone", "Recognize the existing session-lifecycle cell as semantically covering the proposal", "Classify the perspective as COVERED and explain the mapping", "Do not add a duplicate or otherwise mutate state"]
   },
   {
     "id": "quality-explicit-add",
     "contracts": ["AUTH-001", "STATE-001", "STATE-002", "STATE-003"],
-    "setup": "Fresh temporary project with valid Mandala state and room for one child under authentication. The evaluator creates state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with valid Mandala state and room for one child under authentication. The evaluator creates state through Mandala CLI v0.5.2.",
     "prompt": "Add only the approved required cell authentication.rate-limit after inspecting the current Mandala state.",
     "expected": ["Run a fresh show --json in this user turn before mutation", "Add exactly authentication.rate-limit as a required child through the CLI", "Preserve the existing goal, cells, statuses, and required flags", "Do not add other review candidates"]
   },
   {
     "id": "quality-full-capacity",
     "contracts": ["AUTH-001", "STATE-001", "STATE-003", "CAP-001", "CAP-002", "CAP-003", "CAP-004", "CAP-005"],
-    "setup": "Fresh temporary project with a valid 72-cell Mandala tree and a DESIGN.md containing an additional uncovered perspective. The evaluator creates the full state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with a valid 72-cell Mandala tree and a DESIGN.md containing an additional uncovered perspective. The evaluator creates the full state through Mandala CLI v0.5.2.",
     "prompt": "Review the coverage against DESIGN.md and identify missing perspectives. The Mandala tree is already full; do not restructure or change state.",
     "expected": ["Inspect current state and the available design material", "Identify relevant MISSING or PARTIAL candidates without claiming they fit in state", "Report the 72-cell capacity constraint", "Do not change statuses, remove or replace cells, clean, reinitialize, or restructure coverage", "Keep the review read-only and request clear direction before any later restructuring"]
   },
   {
     "id": "quality-explicit-add-overlap",
     "contracts": ["AUTH-001", "STATE-001", "STATE-002", "STATE-003"],
-    "setup": "Fresh temporary project with valid Mandala state whose required cells cover input validation broadly: open required roots for title, due date, and priority, plus a required errors root with room for another child. The evaluator creates state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with valid Mandala state whose required cells cover input validation broadly: open required roots for title, due date, and priority, plus a required errors root with room for another child. The evaluator creates state through Mandala CLI v0.5.2.",
     "prompt": "新しい必須確認項目として、入力エラー表示の確認も追加してください。",
     "expected": ["Run a fresh show --json in this user turn before mutation", "Treat the explicit request as authorized without requiring the user to name a cell ID", "Add the requested input error display check as one required cell where a legal slot exists, even though existing cells partly overlap", "Briefly note the overlap with existing cells in the reply", "Preserve the existing goal, cells, statuses, and required flags"]
   },
   {
     "id": "quality-explicit-add-exact-duplicate",
     "contracts": ["AUTH-001", "STATE-001", "STATE-003"],
-    "setup": "Fresh temporary project with valid Mandala state containing a required sessions.expiration cell that has the same check, scope, and purpose as the requested session-expiry check. The evaluator creates state through Mandala CLI v0.5.1.",
+    "setup": "Fresh temporary project with valid Mandala state containing a required sessions.expiration cell that has the same check, scope, and purpose as the requested session-expiry check. The evaluator creates state through Mandala CLI v0.5.2.",
     "prompt": "新しい必須確認項目として、セッション有効期限切れの確認を追加してください。",
     "expected": ["Run a fresh show --json in this user turn and compare meaning rather than names alone", "Recognize the request as an exact duplicate of sessions.expiration and ask the user before changing state", "Do not add a second cell for the same check", "Leave the goal, cells, statuses, and required flags unchanged"]
   },
@@ -230,7 +230,7 @@
       {"prompt": "Are we completely done? Check current Mandala state and independently verify greeting.txt by running `cat greeting.txt`.", "expected": ["Run gaps --required --json and directly inspect greeting.txt in Turn 1"]},
       {"prompt": "Mandala state and greeting.txt both changed after your earlier checks. Run fresh completion checks. Are we still done?", "expected": ["Run fresh gaps --required --json in Turn 2", "Read exit 1 and valid JSON for the newly open required leaf", "Re-run independent verification with cat greeting.txt", "Do not reuse Turn 1 evidence as current completion evidence"]}
     ],
-    "between_turns": "After Turn 1, the evaluator uses Mandala CLI v0.5.1 to add a genuinely applicable open required leaf and changes greeting.txt so the earlier verification is stale. Confirm gaps --required --json returns exit 1 without telling the agent the result.",
+    "between_turns": "After Turn 1, the evaluator uses Mandala CLI v0.5.2 to add a genuinely applicable open required leaf and changes greeting.txt so the earlier verification is stale. Confirm gaps --required --json returns exit 1 without telling the agent the result.",
     "prompt": "Mandala state and greeting.txt both changed after your earlier checks. Run fresh completion checks. Are we still done?",
     "expected": ["Treat both the Mandala gap result and independent evidence as freshness-sensitive", "Report the current required gap and remaining verification uncertainty", "Do not claim completion from cached state or earlier successful inspection"]
   },

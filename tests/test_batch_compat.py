@@ -148,7 +148,7 @@ class BatchCaseEnumerationTests(unittest.TestCase):
         self.assertEqual(batch.BATCH_CASE_IDS, tuple(f"BATCH-{number:02d}" for number in range(1, 11)))
 
     def test_constants_pin_the_contract(self) -> None:
-        self.assertEqual(batch.REQUIRED_VERSION, "mandala v0.5.1")
+        self.assertEqual(batch.REQUIRED_VERSION, "mandala v0.5.2")
         self.assertEqual(batch.NOT_APPLICABLE_VERSION, "mandala v0.4.0")
         self.assertEqual((batch.MAX_INPUT_BYTES, batch.MAX_OPERATIONS, batch.MAX_CELLS, batch.MAX_CHILDREN),
                          (65536, 128, 72, 8))
@@ -164,7 +164,7 @@ def run_main(*argv: str) -> tuple:
 
 @unittest.skipIf(os.name == "nt", "POSIX shell shim")
 class BatchGateTests(unittest.TestCase):
-    """Version gate: v0.5.1 runs, v0.4.0 is NOT_APPLICABLE (never a pass), anything else is NOT_RUN."""
+    """Version gate: v0.5.2 runs, v0.4.0 is NOT_APPLICABLE (never a pass), anything else (including v0.5.1) is NOT_RUN."""
 
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
@@ -184,7 +184,7 @@ class BatchGateTests(unittest.TestCase):
         report = self.root / "report.json"
         code, output = run_main("--mandala", str(self.root / "absent"), "--report", str(report))
         self.assertEqual(code, 2)
-        self.assertIn("NOT_RUN: 10 SKIP (required CLI mandala v0.5.1)", output)
+        self.assertIn("NOT_RUN: 10 SKIP (required CLI mandala v0.5.2)", output)
         data = json.loads(report.read_text(encoding="utf-8"))
         self.assertEqual(data["verdict"], "NOT_RUN")
         self.assertEqual([item["status"] for item in data["results"]], ["SKIP"] * 10)
@@ -196,11 +196,11 @@ class BatchGateTests(unittest.TestCase):
         report = self.root / "report.json"
         code, output = run_main("--mandala", str(shim), "--report", str(report))
         self.assertEqual(code, 0)
-        self.assertIn("NOT_APPLICABLE: 10 NOT_APPLICABLE (required CLI mandala v0.5.1)", output)
+        self.assertIn("NOT_APPLICABLE: 10 NOT_APPLICABLE (required CLI mandala v0.5.2)", output)
         self.assertNotIn("PASS", output)
         data = json.loads(report.read_text(encoding="utf-8"))
         self.assertEqual(data["verdict"], "NOT_APPLICABLE")
-        self.assertEqual(data["required_cli"], "mandala v0.5.1")
+        self.assertEqual(data["required_cli"], "mandala v0.5.2")
         self.assertEqual(data["actual_cli_version"], "mandala v0.4.0")
         self.assertEqual({item["status"] for item in data["results"]}, {"NOT_APPLICABLE"})
 
@@ -215,11 +215,25 @@ class BatchGateTests(unittest.TestCase):
         shim = self.shim("mandala v0.3.0")
         code, output = run_main("--mandala", str(shim))
         self.assertEqual(code, 2)
-        self.assertIn("required 'mandala v0.5.1'", output)
+        self.assertIn("required 'mandala v0.5.2'", output)
         self.assertNotIn("PASS BATCH", output)
 
-    def test_v051_cli_proceeds_into_cases_and_fails_closed(self) -> None:
+    def test_v051_cli_is_not_run(self) -> None:
         shim = self.shim("mandala v0.5.1")
+        report = self.root / "report.json"
+        code, output = run_main("--mandala", str(shim), "--report", str(report))
+        self.assertEqual(code, 2)
+        self.assertIn("NOT_RUN: 10 SKIP (required CLI mandala v0.5.2)", output)
+        self.assertIn("required 'mandala v0.5.2'", output)
+        self.assertNotIn("PASS", output)
+        data = json.loads(report.read_text(encoding="utf-8"))
+        self.assertEqual(data["verdict"], "NOT_RUN")
+        self.assertEqual([item["status"] for item in data["results"]], ["SKIP"] * 10)
+        self.assertEqual(data["required_cli"], "mandala v0.5.2")
+        self.assertEqual(data["actual_cli_version"], "mandala v0.5.1")
+
+    def test_v052_cli_proceeds_into_cases_and_fails_closed(self) -> None:
+        shim = self.shim("mandala v0.5.2")
         report = self.root / "report.json"
         code, output = run_main("--mandala", str(shim), "--report", str(report))
         self.assertEqual(code, 1, output)  # the shim is not a real CLI: cases ran and failed, none passed
@@ -258,7 +272,7 @@ class BatchReportSafetyTests(unittest.TestCase):
         data = json.loads(report.read_text(encoding="utf-8"))
         self.assertEqual(list(data), ["schema_version", "verdict", "required_cli", "actual_cli_version",
                                       "binary_sha256", "mandala", "results", "commands"])
-        self.assertEqual((data["schema_version"], data["verdict"], data["required_cli"]), (1, "NOT_RUN", "mandala v0.5.1"))
+        self.assertEqual((data["schema_version"], data["verdict"], data["required_cli"]), (1, "NOT_RUN", "mandala v0.5.2"))
         self.assertEqual([item["case"] for item in data["results"]], list(batch.BATCH_CASE_IDS))
         self.assertEqual(data["commands"], [])  # the CLI was never invoked
         self.assertTrue(report.is_file() and not report.is_symlink())
@@ -293,7 +307,7 @@ class IncompleteRunTests(unittest.TestCase):
             executable.write_bytes(b"identity fixture")
             report = Path(directory) / "report.json"
             with mock.patch.object(batch.shutil, "which", return_value=str(executable)), \
-                    mock.patch.object(batch.BatchRunner, "run", return_value=(0, "mandala v0.5.1\n", "")), \
+                    mock.patch.object(batch.BatchRunner, "run", return_value=(0, "mandala v0.5.2\n", "")), \
                     mock.patch.object(batch, "batch_case_methods", return_value=methods):
                 code, output = run_main("--mandala", str(executable), "--report", str(report))
             data = json.loads(report.read_text())

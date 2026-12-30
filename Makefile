@@ -1,4 +1,4 @@
-.PHONY: build check test release-check eval-live cli-compat cli-compat-051
+.PHONY: build check test release-check eval-live cli-compat cli-compat-051 cli-compat-052
 
 build:
 	python3 scripts/build.py
@@ -37,3 +37,8 @@ cli-compat:
 cli-compat-051: export CLI_COMPAT_MANDALA = $(MANDALA)
 cli-compat-051:
 	python3 scripts/check_cli_compat.py --mandala "$$CLI_COMPAT_MANDALA" --expected-version v0.5.1
+
+# v0.5.2 adds C15/C16 (clean keeps the boundary; project trust refusals) on top of C01-C14.
+cli-compat-052: export CLI_COMPAT_MANDALA = $(MANDALA)
+cli-compat-052:
+	python3 scripts/check_cli_compat.py --mandala "$$CLI_COMPAT_MANDALA" --expected-version v0.5.2

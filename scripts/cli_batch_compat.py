@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Explicit real-CLI batch compatibility check for the Mandala CLI v0.5.1 batch contract.
+"""Explicit real-CLI batch compatibility check for the Mandala CLI v0.5.2 batch contract.
 
 Companion to check_cli_compat.py: same explicit, local, no-install rules and the same report
 safety (a new regular file only, never inside `.git/` or `.mandala/`). Requires `mandala
---version` to print exactly "mandala v0.5.1". The prior v0.4.0 baseline has no batch command, so that
+--version` to print exactly "mandala v0.5.2". The prior v0.4.0 baseline has no batch command, so that
 CLI is NOT_APPLICABLE (exit 0, never a pass); any other CLI is NOT_RUN (exit 2).
 
 BATCH-01..BATCH-10 pin the documented contract:
@@ -36,17 +36,17 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 try:  # package-style import (unittest discovers `scripts.` as a namespace package)
     from scripts.check_cli_compat import (
         CompatError, REPORT_ERROR_EXIT, ReportError, TIMEOUT, Runner, _no_duplicate_keys, counts, expect,
-        inside_git_or_mandala, is_compact, is_count, parse_gaps_json, parse_show_json, parse_status_json,
-        prepare_report_path, sha256_file, snapshot, write_report,
+        inside_git_or_mandala, is_compact, is_count, mkdir_private, parse_gaps_json, parse_show_json,
+        parse_status_json, prepare_report_path, sha256_file, snapshot, write_report,
     )
 except ImportError:  # direct execution: python3 scripts/cli_batch_compat.py
     from check_cli_compat import (  # type: ignore
         CompatError, REPORT_ERROR_EXIT, ReportError, TIMEOUT, Runner, _no_duplicate_keys, counts, expect,
-        inside_git_or_mandala, is_compact, is_count, parse_gaps_json, parse_show_json, parse_status_json,
-        prepare_report_path, sha256_file, snapshot, write_report,
+        inside_git_or_mandala, is_compact, is_count, mkdir_private, parse_gaps_json, parse_show_json,
+        parse_status_json, prepare_report_path, sha256_file, snapshot, write_report,
     )
 
-REQUIRED_VERSION = "mandala v0.5.1"
+REQUIRED_VERSION = "mandala v0.5.2"
 NOT_APPLICABLE_VERSION = "mandala v0.4.0"  # the prior baseline: no batch command exists there
 BATCH_RESULT_SCHEMA_VERSION = 1
 BATCH_RESULT_FIELDS = ("batch_result_version", "dry_run", "changed", "operations",
@@ -211,12 +211,11 @@ class BatchCases:
         self.base = base
         self.serial = 0
         self.inputs = base / "inputs"  # batch input files live here: never inside any .mandala/
-        self.inputs.mkdir()
+        mkdir_private(self.inputs)
 
     def project(self, goal: str = "Batch compatibility goal") -> Path:
         self.serial += 1
-        path = self.base / f"p{self.serial:02d}"
-        path.mkdir()
+        path = mkdir_private(self.base / f"p{self.serial:02d}")
         self.r.ok(path, "init", goal)
         return path
 
@@ -365,8 +364,7 @@ class BatchCases:
             code, stdout, stderr = self.r.run(["--project", str(project), "batch", "--file", path, "--json"], project)
             self.expect_error(code, stdout, stderr, project, before, fragment)
         # Input checks run before any state read: a non-project reports the input error first.
-        empty = self.base / "b04-not-a-project"
-        empty.mkdir()
+        empty = mkdir_private(self.base / "b04-not-a-project")
         path = self.input_file("b04-invalid.json", b"not json")
         code, stdout, stderr = self.r.run(["--project", str(empty), "batch", "--file", path, "--json"], empty)
         expect(code == 2 and stdout == "" and "E_BATCH_INVALID" in stderr,
@@ -633,7 +631,7 @@ def batch_case_methods(cases: BatchCases) -> List[Tuple[str, Callable[[], str]]]
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Check an installed Mandala CLI against the v0.5.1 batch contract (explicit, local, no install).")
+        description="Check an installed Mandala CLI against the v0.5.2 batch contract (explicit, local, no install).")
     parser.add_argument("--mandala", default="mandala", help="CLI executable (default: mandala on PATH); used as given, never installed")
     parser.add_argument("--report", type=Path, help="write a JSON report with every command run")
     args = parser.parse_args(argv)

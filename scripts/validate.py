@@ -78,17 +78,17 @@ LIVE_SUITES: Final = {
     "quality": ("Q1", "Q2", "Q3", "Q4"),
     "evidence": ("E1", "E2", "E3", "E4"),
 }
-CLI_BASELINE: Final = "Mandala CLI v0.5.1"
+CLI_BASELINE: Final = "Mandala CLI v0.5.2"
 CLI_CHECK: Final = "mandala --version"
-VERSION_OUTPUT: Final = "mandala v0.5.1"
-PINNED_INSTALL = "go install github.com/cottondesu/mandala/cmd/mandala@v0.5.1"
+VERSION_OUTPUT: Final = "mandala v0.5.2"
+PINNED_INSTALL = "go install github.com/cottondesu/mandala/cmd/mandala@v0.5.2"
 # Every versioned CLI baseline token in validated text must name the current baseline.
 # History (older baselines, including the v0.4.0 compatibility default of the explicit
 # real-CLI checker) belongs in CHANGELOG.md and evidence reports, not validated text.
 BASELINE_TOKENS: Final = (
-    (re.compile(r"Mandala CLI (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.1"),
-    (re.compile(r"(?<![\w-])[Mm]andala (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.1"),
-    (re.compile(r"cmd/mandala@([^\s`'\"<>)）]+)"), "v0.5.1"),
+    (re.compile(r"Mandala CLI (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.2"),
+    (re.compile(r"(?<![\w-])[Mm]andala (v[0-9][0-9A-Za-z.+-]*)"), "v0.5.2"),
+    (re.compile(r"cmd/mandala@([^\s`'\"<>)）]+)"), "v0.5.2"),
 )
 # Sentence punctuation after a version is not part of it.
 TOKEN_TRAILING: Final = ".,;:!?。、"

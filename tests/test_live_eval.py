@@ -1131,7 +1131,7 @@ class EvidenceArtifactTests(unittest.TestCase):
 
 
 class PreflightIdentityTests(unittest.TestCase):
-    """The strict v0.5.1 preflight: exact version stdout, binary path, and SHA-256 identity."""
+    """The strict v0.5.2 preflight: exact version stdout, binary path, and SHA-256 identity."""
 
     class ProbeAdapter:
         name = "probe"
@@ -1158,40 +1158,40 @@ class PreflightIdentityTests(unittest.TestCase):
         checks = {item["check"]: item for item in pre["checks"]}
         return root, shim, pre, checks
 
-    def test_required_cli_is_v0_5_1(self) -> None:
-        self.assertEqual(eval_live.REQUIRED_CLI, "mandala v0.5.1")
+    def test_required_cli_is_v0_5_2(self) -> None:
+        self.assertEqual(eval_live.REQUIRED_CLI, "mandala v0.5.2")
 
     def test_unreadable_fingerprint_fails_preflight_even_with_exact_version(self) -> None:
         with mock.patch.object(eval_live, "sha256", side_effect=OSError("fingerprint unavailable")):
-            _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n")
+            _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2\\n'\n")
         self.assertTrue(checks["mandala-version"]["ok"])
         self.assertFalse(checks["mandala-identity"]["ok"])
         self.assertFalse(pre["ok"])
         self.assertIsNone(pre["mandala_binary_sha256"])
 
     def test_exact_version_with_newline_and_empty_stderr_passes(self) -> None:
-        root, shim, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n")
+        root, shim, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2\\n'\n")
         self.assertTrue(checks["mandala-on-path"]["ok"])
         self.assertTrue(checks["mandala-version"]["ok"])
-        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.1")
+        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.2")
         self.assertEqual(pre["mandala_binary"], str(shim.resolve()))
         self.assertEqual(pre["mandala_binary_sha256"], hashlib.sha256(shim.read_bytes()).hexdigest())
 
     def test_version_without_trailing_newline_is_rejected(self) -> None:
-        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1'\n")
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2'\n")
         self.assertFalse(checks["mandala-version"]["ok"])
-        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.1")
+        self.assertEqual(pre["mandala_cli_version"], "mandala v0.5.2")
 
     def test_extra_stdout_is_rejected(self) -> None:
-        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\nextra\\n'\n")
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2\\nextra\\n'\n")
         self.assertFalse(checks["mandala-version"]["ok"])
 
     def test_stderr_noise_is_rejected(self) -> None:
-        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'; printf 'noise\\n' >&2\n")
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2\\n'; printf 'noise\\n' >&2\n")
         self.assertFalse(checks["mandala-version"]["ok"])
 
     def test_nonzero_exit_is_rejected(self) -> None:
-        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.1\\n'; exit 1\n")
+        _, _, pre, checks = self.preflight_with("#!/bin/sh\nprintf 'mandala v0.5.2\\n'; exit 1\n")
         self.assertFalse(checks["mandala-version"]["ok"])
         self.assertIsNone(pre["mandala_cli_version"])
 
@@ -1219,7 +1219,7 @@ class PreflightIdentityTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
         real = root / "mandala-real"
-        real.write_text("#!/bin/sh\nprintf 'mandala v0.5.1\\n'\n", encoding="utf-8")
+        real.write_text("#!/bin/sh\nprintf 'mandala v0.5.2\\n'\n", encoding="utf-8")
         os.chmod(str(real), 0o755)
         link = root / "mandala"
         link.symlink_to(real)
